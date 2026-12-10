@@ -1,9 +1,16 @@
 <template>
-    <draggable v-model="store.ranklist[index].urls" :key="index" :options="{ animation: 200 }" class="image-list" group="anime" @change="on_drag_end">
-        <template #item="{ element }">
-            <div class="image-item">
-                <img :src="element.src" alt="anime image" crossorigin="anonymous" loading="lazy">
-            </div>
+    <draggable v-model="store.ranklist[index].urls" :key="index" :item-key="posterKey"
+        :options="{ animation: 200 }" :disabled="selectable" class="image-list" group="anime" @change="on_drag_end">
+        <template #item="{ element, index: itemIndex }">
+            <component :is="selectable ? 'button' : 'div'" class="image-item"
+                :class="{ 'is-selectable': selectable }" :type="selectable ? 'button' : undefined"
+                :aria-label="selectable ? '第 ' + (itemIndex + 1) + ' 张待排序海报' : undefined"
+                :aria-pressed="selectable ? selectedPosters.has(element) : undefined"
+                @click="selectable && $emit('toggle-selection', element)">
+                <img :src="element.src" :alt="selectable ? '' : '动画海报'" crossorigin="anonymous"
+                    loading="lazy" :draggable="selectable ? 'false' : undefined">
+                <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
+            </component>
         </template>
     </draggable>
 </template>
@@ -12,17 +19,29 @@
 import draggable from 'vuedraggable';
 import { store } from '@/utils/store.js';
 
+const posterKeys = new WeakMap();
+let nextPosterKey = 0;
+
 export default {
     components: {
         draggable,
     },
-    props: ['index'],
+    props: {
+        index: { type: Number, required: true },
+        selectable: Boolean,
+        selectedPosters: Set,
+    },
+    emits: ['change-event', 'toggle-selection'],
     data() {
         return {
             store,
         };
     },
     methods: {
+        posterKey(poster) {
+            if (!posterKeys.has(poster)) posterKeys.set(poster, ++nextPosterKey);
+            return posterKeys.get(poster);
+        },
         emit_change_event(data) {
             this.$emit("change-event", data);
         },
@@ -84,6 +103,39 @@ export default {
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+.image-item.is-selectable {
+    position: relative;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+
+.image-item.is-selectable[aria-pressed="true"] {
+    outline: 2px solid var(--ranking-accent);
+    outline-offset: 2px;
+}
+
+.selection-marker {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: rgb(25 38 56 / 78%);
+    color: transparent;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+[aria-pressed="true"] .selection-marker {
+    background: var(--ranking-accent-hover);
+    color: #fff;
 }
 
 @media (max-width: 680px) {

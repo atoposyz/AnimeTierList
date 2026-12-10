@@ -1,8 +1,4 @@
-html {
-    --main-width: 640px;
-}
-
-.ranking-page {
+.ranking-page.grid-mode {
     --ranking-poster-position: right 0 top -210px;
 }
 
@@ -10,27 +6,16 @@ html[data-no-scroll="true"] {
     overflow: hidden
 }
 
-html[data-no-touch="true"] {
-    cursor: wait
-}
-
-html[data-no-touch="true"] body {
-    pointer-events: none
-}
-
-html[data-no-touch="true"] body * {
-    pointer-events: none !important
-}
-
 .grid-workspace {
+    --main-width: 640px;
     text-align: center;
 }
 
-.ranking-tabs {
+.grid-workspace .ranking-tabs {
     margin-bottom: 18px;
 }
 
-canvas {
+:where(.grid-workspace) .anime-grid-box canvas {
     display: block;
     width: var(--main-width);
     max-width: 100%;
@@ -41,37 +26,19 @@ canvas {
     cursor: pointer;
 }
 
-.ctrl-box {
+:where(.grid-workspace) .ctrl-box {
     max-width: var(--main-width);
     margin: 0 auto;
     padding-top: 14px;
 }
 
-.grid-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 5px 14px;
-    padding: 28px 0 34px;
-    font-size: 13px;
-}
-
-.grid-footer a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.grid-footer a:hover {
-    text-decoration: underline;
-}
-
 @media (min-width: 1100px) {
-    html {
-        --main-width:960px
+    .grid-workspace {
+        --main-width: 960px;
     }
 }
 
-.ui-btn {
+:where(.grid-workspace) .ui-btn {
     display: block;
     box-sizing: border-box;
     padding: 10px 14px;
@@ -84,29 +51,29 @@ canvas {
     cursor: pointer;
 }
 
-.ui-btn:hover {
+:where(.grid-workspace) .ui-btn:hover {
     background: #edf5f7;
 }
 
-.ui-btn.current,
-.generator-btn,
-.tag-done {
+:where(.grid-workspace) .ui-btn.current,
+:where(.grid-workspace) .generator-btn,
+:where(.grid-workspace) .tag-done {
     border-color: transparent;
     background: var(--ranking-accent);
     color: #fff;
 }
 
-.ui-btn.current:hover,
-.generator-btn:hover,
-.tag-done:hover {
+:where(.grid-workspace) .ui-btn.current:hover,
+:where(.grid-workspace) .generator-btn:hover,
+:where(.grid-workspace) .tag-done:hover {
     background: var(--ranking-accent-hover);
 }
 
-[data-show="false"] {
+:where(.grid-workspace) [data-show="false"] {
     display: none
 }
 
-.ui-shadow {
+:where(.grid-workspace) .ui-shadow {
     position: fixed;
     z-index: 10;
     top: 0;
@@ -119,7 +86,7 @@ canvas {
     background: rgb(10 16 28 / 75%);
 }
 
-.ui-shadow .content-box {
+:where(.grid-workspace) .ui-shadow .content-box {
     background: #FFF;
     box-shadow: 0 10px 25px rgba(0,0,0,0.3);
     max-width: 520px;
@@ -128,28 +95,28 @@ canvas {
 }
 
 @media (max-width: 542px) {
-    .ui-shadow .content-box {
+    :where(.grid-workspace) .ui-shadow .content-box {
         max-width:392px
     }
 }
 
-.output-box .content-box {
+:where(.grid-workspace) .output-box .content-box {
     padding: 10px
 }
 
-.output-box img {
+:where(.grid-workspace) .output-box img {
     width: 100%;
     display: block;
     border-radius: 2px;
     box-shadow: 0 4px 10px rgba(0,0,0,0.2)
 }
 
-.search-bangumis-box form {
+:where(.grid-workspace) .search-bangumis-box form {
     padding: 8px 8px 0
 }
 
-.search-bangumis-box form input,
-.diy-form input {
+:where(.grid-workspace) .search-bangumis-box form input,
+:where(.grid-workspace) .diy-form input {
     display: block;
     box-sizing: border-box;
     width: 100%;
@@ -159,28 +126,28 @@ canvas {
     font: inherit;
 }
 
-.search-bangumis-box form input:focus-visible,
-.diy-form input:focus-visible {
+:where(.grid-workspace) .search-bangumis-box form input:focus-visible,
+:where(.grid-workspace) .diy-form input:focus-visible {
     outline: 2px solid var(--ranking-accent);
     outline-offset: 1px;
 }
 
-.search-bangumis-box .foot {
+:where(.grid-workspace) .search-bangumis-box .foot {
     padding: 8px
 }
 
-.search-bangumis-box .foot .ui-btn {
+:where(.grid-workspace) .search-bangumis-box .foot .ui-btn {
     margin-top: 8px
 }
 
-.anime-list {
+:where(.grid-workspace) .anime-list {
     pointer-events: none;
     padding: 4px;
     max-width: 512px;
     overflow: hidden;
 }
 
-.anime-list .anime-item {
+:where(.grid-workspace) .anime-list .anime-item {
     float: left;
     width: 120px;
     padding: 4px;
@@ -189,11 +156,11 @@ canvas {
     pointer-events: auto;
 }
 
-.anime-list .anime-item>* {
+:where(.grid-workspace) .anime-list .anime-item>* {
     pointer-events: none
 }
 
-.anime-list .anime-item img {
+:where(.grid-workspace) .anime-list .anime-item img {
     height: 160px;
     width: 120px;
     object-fit: cover;
@@ -203,7 +170,7 @@ canvas {
     background: #222
 }
 
-.anime-list .anime-item h3 {
+:where(.grid-workspace) .anime-list .anime-item h3 {
     margin: 4px 0;
     font-size: 14px;
     line-height: 16px;
@@ -213,27 +180,27 @@ canvas {
 }
 
 @media (max-width: 412px) {
-    .anime-list .anime-item {
+    :where(.grid-workspace) .anime-list .anime-item {
         width:calc((100vw - 20px - 8px) / 3 - 8px)
     }
 
-    .anime-list .anime-item img {
+    :where(.grid-workspace) .anime-list .anime-item img {
         height: calc((100vw - 20px - 8px) / 3 / 3 * 4 - 8px);
         width: calc((100vw - 20px - 8px) / 3 - 8px)
     }
 }
 
-.diy-title,
-.tag-done {
+:where(.grid-workspace) .diy-title,
+:where(.grid-workspace) .tag-done {
     margin: 0 auto 14px;
 }
 
-.diy-form {
+:where(.grid-workspace) .diy-form {
     max-width: 460px;
     margin: 4px auto 0;
 }
 
-.tag-list {
+:where(.grid-workspace) .tag-list {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -241,7 +208,7 @@ canvas {
     margin: 14px auto;
 }
 
-.diy-block {
+:where(.grid-workspace) .diy-block {
     padding: 6px 12px;
     border: 1px solid var(--ranking-line);
     border-radius: 999px;
@@ -251,6 +218,6 @@ canvas {
     cursor: pointer;
 }
 
-.diy-block:hover {
+:where(.grid-workspace) .diy-block:hover {
     background: #edf5f7;
 }

@@ -1,58 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#111a28">
-    <title>本年度最喜欢的20部动画</title>
-    <meta name=keywords content="动画生涯,个人喜好表生成器,神奇海螺试验场,magiconch,卜卜口">
-    <link rel="icon" href="./favicon.png" />
-    <link rel="stylesheet" href="../ranking-theme.css">
-    <link rel="stylesheet" href="anime-grid.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>年度动画 Top 20</title>
 </head>
-<body class="ranking-page">
-    <header class="ranking-shell ranking-hero">
-        <nav class="ranking-nav" aria-label="动画排行工具">
-            <a href="../">动画分组</a>
-            <a href="index.html" aria-current="true">动画格子</a>
-        </nav>
-        <div>
-            <h1>年度动画 Top 20</h1>
-            <p>按名次填入最喜欢的 20 部动画，生成年度榜单。</p>
-        </div>
-    </header>
-    <main class="ranking-shell ranking-surface grid-workspace">
-        <nav class="ranking-tabs" aria-label="格子模式">
-            <a href="index.html">个人喜好</a>
-            <a href="ex.html" aria-current="page">年度 Top 20</a>
-            <a href="diy.html">自定义</a>
-        </nav>
-        <div class="anime-grid-box"></div>
-    </main>
-    <footer class="ranking-shell ranking-footer grid-footer">
-        <a href="https://atoposyz.github.io/">返回主站</a>
-        <div class="beian" m="y-2"><a href="https://icp.gov.moe/?keyword=20240313" target="_blank" rel="noopener">萌ICP备20240313号</a></div>
-        <a href="https://github.com/atoposyz/AnimeTierList" target="_blank" rel="noopener">GitHub</a>
-        <span>修改自<a href="https://github.com/itorr/anime-grid" target="_blank">@卜卜口</a></span>
-        <span>原地址：<a href="https://lab.magiconch.com/anime-grid/" target="_blank">神奇海螺试验场magiconch</a></span>
-        <span>动画信息来自 <a href="https://bgm.tv/" target="_blank">番组计划</a></span>
-    </footer>
-    <script src="anime-grid.js"></script>
-<script>
-const typeTexts = `1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20`
-
-new AnimeGrid({
-    el: document.querySelector('.anime-grid-box'),
-    title: '本年度最喜欢的20部动画',
-    urlExt: '/ex.html',
-    key: 'margiconch-animes-grid-ex',
-    typeTexts,
-    col: 5,
-    row: 4,
-    aninum: 20,
-    copyRight: '我的年度动画榜单'
-})
-</script>
+<body>
+  <p><a href="../#/grid/top20">打开年度动画 Top 20</a></p>
+  <script>
+    const target = new URL(document.querySelector('a').href);
+    target.search = location.search;
+    target.hash += location.hash;
+    location.replace(target.href);
+  </script>
 </body>
 </html>

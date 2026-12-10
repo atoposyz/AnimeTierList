@@ -1,7 +1,9 @@
 <template>
-  <div class="sortable-image-list">
-    <ImageListZone ref="imageListZone" class="pool-list" :index="0" @change-event="emit_change_event" />
-    <button class="add-image" @click="addImage" aria-label="添加动画">
+  <div class="sortable-image-list" :class="{ 'is-editing': editing }">
+    <ImageListZone ref="imageListZone" class="pool-list" :index="0" :selectable="editing"
+      :selected-posters="selectedPosters" @toggle-selection="$emit('toggle-selection', $event)"
+      @change-event="emit_change_event" />
+    <button v-if="!editing" class="add-image" @click="addImage" aria-label="添加动画">
       <span>+</span>
     </button>
   </div>
@@ -14,6 +16,11 @@ export default {
   components: {
     ImageListZone,
   },
+  props: {
+    editing: Boolean,
+    selectedPosters: Set,
+  },
+  emits: ['change-event', 'opensearchbox', 'toggle-selection'],
   methods: {
     emit_change_event(data) {
       this.$emit("change-event", data);
@@ -34,6 +41,11 @@ export default {
 }
 
 .pool-list {
+  min-width: 0;
+}
+
+.sortable-image-list.is-editing {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 

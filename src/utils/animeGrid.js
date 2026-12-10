@@ -1,37 +1,14 @@
-// (function() {
-//     var cors_api_host = 'cors-anywhere.herokuapp.com';
-//     var cors_api_url = 'https://' + cors_api_host + '/';
-//     var slice = [].slice;
-//     var origin = window.location.protocol + '//' + window.location.host;
-//     var open = XMLHttpRequest.prototype.open;
-//     XMLHttpRequest.prototype.open = function() {
-//         var args = slice.call(arguments);
-//         var targetOrigin = /^https?:\/\/([^\/]+)/i.exec(args[1]);
-//         if (targetOrigin && targetOrigin[0].toLowerCase() !== origin &&
-//             targetOrigin[1] !== cors_api_host) {
-//             args[1] = cors_api_url + args[1];
-//         }
-//         return open.apply(this, args);
-//     };
-// })();
-
-
 const htmlEl = document.documentElement;
 
 const Caches = {};
-const get = async (url)=>{
-
-    if(Caches[url]) return Caches[url];
-    htmlEl.setAttribute('data-no-touch',true);
-    const f = await fetch(url);
-    const data = await f.json();
+const get = async (url) => {
+    if (Caches[url]) return Caches[url];
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Search failed: ${response.status}`);
+    const data = await response.json();
     Caches[url] = data;
-    htmlEl.setAttribute('data-no-touch',false);
     return data;
-}
-
-
-
+};
 
 const Images = {};
 
@@ -48,27 +25,19 @@ const loadImage = (src,onOver)=>{
 
 
 const APIURL = `https://lab.magiconch.com/api/bangumi/`;
-const ImageURL = `https://api.anitabi.cn/bgm/`;
 const CORSurl = `https://proxyz-tau.vercel.app/api/proxy-image?url=`
 const NewImageURL = `https://api.bgm.tv/v0/subjects/`
 
-// const getCoverURLById = id => `${NewImageURL}${id}/image?type=common`;
-const getCoverURLById = id => `${CORSurl}${NewImageURL}${id}/image?type=common`; //`${ImageURL}anime/${id}/cover.jpg`;
+const getCoverURLById = id => `${CORSurl}${NewImageURL}${id}/image?type=common`;
 
-
-
-
-
-
-class AnimeGrid {
-    constructor({el,title,key,typeTexts,col,row,aninum,urlExt = '',copyRight = '我的动画喜好表'}){
+export default class AnimeGrid {
+    constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表' }) {
         this.el = el;
 
         this.key = key;
-        const types = typeTexts.trim().split(/\n+/g)
         this.types = types;
         this.bangumis = [];
-        this.urlExt = urlExt;
+        this.searchRequest = 0;
 
         this.title = title;
 
@@ -81,10 +50,7 @@ class AnimeGrid {
         this.getBangumisFormLocalStorage();
         this.deleteExBangumis()
 
-        el.innerHTML = this.generatorHTML({
-            title,
-            urlExt,
-        });
+        el.innerHTML = this.generatorHTML({ title });
 
         this.currentBangumiIndex = null;
         this.searchBoxEl = el.querySelector('.search-bangumis-box');
@@ -343,7 +309,9 @@ class AnimeGrid {
         this.searchFromAPI();
     }
     closeSearchBox(){
-        htmlEl.setAttribute('data-no-scroll',false);
+        this.searchRequest++;
+        this.currentBangumiIndex = null;
+        htmlEl.removeAttribute('data-no-scroll');
         this.searchBoxEl.setAttribute('data-show',false);
         this.searchInputEl.value = '';
     }
@@ -368,38 +336,42 @@ class AnimeGrid {
     }
 
 
-    async searchFromBangumiByKeyword(keyword){
-        let url = `${APIURL}anime/onlines`;
-        if(keyword) url = url + `?keyword=${encodeURIComponent(keyword)}`;
-
-        const animes = await get(url);
-        console.log(animes)
-        this.resetAnimeList(animes);
-    }
-
     searchFromBangumi(){
         const keyword = this.searchInputEl.value.trim();
-        if(!keyword) return this.searchInputEl.focus();
-
-        this.searchFromBangumiByKeyword(keyword);
+        if (!keyword) return this.searchInputEl.focus();
+        return this.search('anime/onlines', keyword);
     }
 
+    searchFromAPI(keyword){
+        return this.search('animes', keyword);
+    }
 
-    async searchFromAPI(keyword){
-        let url = `${APIURL}animes`;
-        if(keyword) url = url + `?keyword=${encodeURIComponent(keyword)}`;
-
-        const animes = await get(url);
-        this.resetAnimeList(animes);
+    async search(endpoint, keyword){
+        const request = ++this.searchRequest;
+        const query = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
+        try {
+            const animes = await get(`${APIURL}${endpoint}${query}`);
+            if (request === this.searchRequest) this.resetAnimeList(animes);
+        } catch {
+            if (request === this.searchRequest) this.animeListEl.textContent = '搜索失败，请重试。';
+        }
     }
 
     resetAnimeList(animes){
-        console.log(animes)
-        this.animeListEl.innerHTML = animes.map(anime=>{
-            console.log(anime.cover)
-            return `<div class="anime-item" data-id="${anime.id}"><img src="${getCoverURLById(anime.id)}" crossOrigin="Anonymous"><h3>${anime.title}</h3></div>`;
-            // return `<div class="anime-item" data-id="${anime.id}"><img src="${getCoverURLById(anime.id)}"><h3>${anime.title}</h3></div>`;
-        }).join('');
+        const items = animes.map(anime => {
+            const item = document.createElement('div');
+            item.className = 'anime-item';
+            item.dataset.id = anime.id;
+            const cover = document.createElement('img');
+            cover.crossOrigin = 'anonymous';
+            cover.src = getCoverURLById(anime.id);
+            cover.alt = '';
+            const title = document.createElement('h3');
+            title.textContent = anime.title;
+            item.append(cover, title);
+            return item;
+        });
+        this.animeListEl.replaceChildren(...items);
     }
 
     drawBangumis(){
@@ -458,6 +430,7 @@ class AnimeGrid {
             }
             
             loadImage(getCoverURLById(id),el=>{
+                if (bangumis[index] !== id) return;
                 const { naturalWidth, naturalHeight } = el;
                 const originRatio = el.naturalWidth / el.naturalHeight;
     
@@ -497,9 +470,14 @@ class AnimeGrid {
     }
     closeOutput(){
         this.outputEl.setAttribute('data-show',false);
-        htmlEl.setAttribute('data-no-scroll',false);
+        htmlEl.removeAttribute('data-no-scroll');
     }
     
+    closeOverlays(){
+        if (this.searchBoxEl.dataset.show === 'true') this.closeSearchBox();
+        if (this.outputEl.dataset.show === 'true') this.closeOutput();
+    }
+
     downloadImage(){
         const fileName = `[动画盘点][${this.title}].jpg`;
         const mime = 'image/jpeg';
@@ -516,7 +494,6 @@ class AnimeGrid {
        this.showOutput(imgURL);
     }
     deleteExBangumis() {
-        console.log(this.bangumis.length)
         while(this.bangumis.length > this.aninum) {
             this.bangumis.pop()
         }
