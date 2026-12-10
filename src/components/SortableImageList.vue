@@ -36,8 +36,8 @@ export default {
 .sortable-image-list {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) 104px;
-  gap: 12px;
-  min-height: 120px;
+  gap: 8px;
+  min-height: 104px;
 }
 
 .pool-list {

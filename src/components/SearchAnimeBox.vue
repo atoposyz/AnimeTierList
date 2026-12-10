@@ -202,7 +202,7 @@ function toggleSelection(anime) {
 
 function confirmSelection() {
   if (!selected.size) return
-  for (const anime of selected.values()) store.AddNewAnime(anime.coverUrl)
+  for (const anime of selected.values()) store.AddNewAnime(anime.coverUrl, anime.title)
   dismiss()
 }
 

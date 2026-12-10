@@ -43,18 +43,21 @@ export function animeDisplayCoverUrl(id) {
   return imageUrl(id, 'medium')
 }
 
-export function upgradeAnimeCover(source) {
+export function animeCoverSubjectId(source, size) {
   try {
     let url = new URL(source)
     if (`${url.origin}${url.pathname}` === coverProxy) url = new URL(url.searchParams.get('url'))
-    if (url.origin === bangumi && url.searchParams.get('type') === 'common') {
-      const subject = url.pathname.match(/^\/v0\/subjects\/(\d+)\/image$/)
-      if (subject) return animeDisplayCoverUrl(subject[1])
-    }
+    if (url.origin !== bangumi || (size && url.searchParams.get('type') !== size)) return
+    const id = Number(url.pathname.match(/^\/v0\/subjects\/(\d+)\/image$/)?.[1])
+    if (Number.isSafeInteger(id) && id > 0) return id
   } catch {
     // Uploaded images and other imported sources can use a different URL format.
   }
-  return source
+}
+
+export function upgradeAnimeCover(source) {
+  const id = animeCoverSubjectId(source, 'common')
+  return id ? animeDisplayCoverUrl(id) : source
 }
 
 export function animePreviewUrl(anime) {
@@ -87,6 +90,15 @@ async function requestJson(url, options) {
   } finally {
     clearTimeout(timer)
   }
+}
+
+export async function fetchAnimeTitle(id) {
+  const titles = await cachedAnimeList(`bangumi:subject-title:${id}`, oneDay, async () => {
+    const anime = await requestJson(`${bangumi}/v0/subjects/${id}`)
+    const title = anime.name_cn?.trim() || anime.name?.trim()
+    return anime.type === 2 && title ? [title] : []
+  })
+  return titles[0]
 }
 
 export function searchBangumiAnime(keyword) {

@@ -520,7 +520,7 @@ export default {
 	background: #ffffff;
 	border: 1px solid rgba(31, 41, 55, 0.08);
 	border-radius: 14px;
-	padding: 16px;
+	padding: 12px 16px;
 }
 
 .table-heading,
@@ -529,7 +529,7 @@ export default {
 	align-items: flex-end;
 	justify-content: space-between;
 	gap: 16px;
-	margin-bottom: 14px;
+	margin-bottom: 10px;
 }
 
 .table-heading h2,
@@ -541,7 +541,7 @@ export default {
 }
 
 .pool-panel {
-	margin-top: 18px;
+	margin-top: 12px;
 }
 
 .pool-heading > :first-child {

@@ -4,10 +4,13 @@
         <template #item="{ element, index: itemIndex }">
             <component :is="selectable ? 'button' : 'div'" class="image-item"
                 :class="{ 'is-selectable': selectable }" :type="selectable ? 'button' : undefined"
+                :title="element.title || undefined"
                 :aria-label="selectable ? '第 ' + (itemIndex + 1) + ' 张待排序海报' : undefined"
                 :aria-pressed="selectable ? selectedPosters.has(element) : undefined"
+                @pointerenter="$event.pointerType !== 'touch' && loadPosterTitle(element)"
+                @focus="loadPosterTitle(element)"
                 @click="selectable && $emit('toggle-selection', element)">
-                <img :src="upgradeAnimeCover(element.src)" :alt="selectable ? '' : '动画海报'" crossorigin="anonymous"
+                <img :src="upgradeAnimeCover(element.src)" :alt="selectable ? '' : element.title || '动画海报'" crossorigin="anonymous"
                     loading="lazy" :draggable="selectable ? 'false' : undefined" @error="restoreCover($event, element.src)">
                 <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
             </component>
@@ -18,7 +21,7 @@
 <script>
 import draggable from 'vuedraggable';
 import { store } from '@/utils/store.js';
-import { upgradeAnimeCover } from '@/utils/animeApi.js';
+import { animeCoverSubjectId, fetchAnimeTitle, upgradeAnimeCover } from '@/utils/animeApi.js';
 
 const posterKeys = new WeakMap();
 let nextPosterKey = 0;
@@ -40,6 +43,17 @@ export default {
     },
     methods: {
         upgradeAnimeCover,
+        async loadPosterTitle(poster) {
+            if (poster.title) return;
+            const id = animeCoverSubjectId(poster.src);
+            if (!id) return;
+            try {
+                const title = await fetchAnimeTitle(id);
+                if (title && !poster.title) poster.title = title;
+            } catch {
+                // A failed title lookup should not affect the poster or sorting.
+            }
+        },
         restoreCover(event, source) {
             const image = event.currentTarget;
             if (source && image.getAttribute('src') !== source) image.src = source;
@@ -63,10 +77,10 @@ export default {
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 8px;
+    gap: 6px 5px;
     width: 100%;
-    min-height: 100px;
-    padding: 2px;
+    min-height: 92px;
+    padding: 1px 0;
 }
 
 .image-list:empty {

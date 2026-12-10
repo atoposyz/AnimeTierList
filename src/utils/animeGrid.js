@@ -1,4 +1,4 @@
-import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, searchGridAnime } from './animeApi.js';
+import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchAnimeTitle, searchGridAnime } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
 
 const htmlEl = document.documentElement;
@@ -32,6 +32,7 @@ const gridSuggestions = [
     { id: 429644, title: '名侦探柯南：百万美元的五棱星' },
     { id: 448478, title: '失忆投捕' },
 ];
+const gridTitles = new Map(gridSuggestions.map(({ id, title }) => [id, title]));
 
 export default class AnimeGrid {
     constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表', initialBangumis, edited = false }) {
@@ -63,11 +64,15 @@ export default class AnimeGrid {
         this.animeListEl = el.querySelector('.anime-list');
         this.browseButtons = el.querySelectorAll('[data-anime-browse]');
         this.searchStatusEl = el.querySelector('.grid-search-status');
+        this.posterTitleEl = el.querySelector('.grid-poster-title');
 
 
         this.animeListEl.onclick = e=>{
             const item = e.target.closest('.anime-item');
-            if (item) this.setCurrentBangumi(Number(item.dataset.id));
+            if (!item) return;
+            const id = Number(item.dataset.id);
+            gridTitles.set(id, item.title);
+            this.setCurrentBangumi(id);
         };
         this.formEl.onsubmit = async e=>{
             if(e) e.preventDefault();
@@ -212,23 +217,26 @@ export default class AnimeGrid {
 
 
         
-        canvas.onclick = e=>{
+        const cellAt = e => {
             const rect = canvas.getBoundingClientRect();
-            const { clientX, clientY } = e;
-            const x = Math.floor(((clientX - rect.left) / rect.width * width - bodyMargin) / colWidth);
-            const y = Math.floor(((clientY - rect.top) / rect.height * height  - bodyMargin - titleHeight) / rowHeight);
-        
-            if(x < 0) return;
-            if(x >= col) return;
-            if(y < 0) return;
-            if(y > row) return;
-        
-            const index = y * col + x;
-        
-            if(index >= col * row) return;
-        
-            this.openSearchBox(index);
-        }
+            const x = (e.clientX - rect.left) / rect.width * width - bodyMargin;
+            const y = (e.clientY - rect.top) / rect.height * height - bodyMargin - titleHeight;
+            if (x < 0 || x >= contentWidth || y < 0 || y >= contentHeight) return;
+            const index = Math.floor(y / rowHeight) * col + Math.floor(x / colWidth);
+            return { index, isPosterArea: y % rowHeight < imageHeight };
+        };
+        canvas.onclick = e => {
+            const cell = cellAt(e);
+            if (cell) this.openSearchBox(cell.index);
+        };
+        canvas.onpointermove = e => {
+            if (e.pointerType === 'touch') return;
+            const cell = cellAt(e);
+            const id = cell?.isPosterArea ? Number(this.bangumis[cell.index]) : 0;
+            if (Number.isSafeInteger(id) && id > 0) this.trackPosterTitle(id, e);
+            else this.hidePosterTitle();
+        };
+        canvas.onpointerleave = () => this.hidePosterTitle();
         
         el.onclick = e=>{
             const { target } = e;
@@ -248,6 +256,7 @@ export default class AnimeGrid {
     }
     generatorHTML({title}){
         return `<canvas></canvas>
+<span class="grid-poster-title" hidden></span>
 <div class="ctrl-box">
     <a class="generator-btn ui-btn" action="downloadImage">生成${title}</a>
 </div>
@@ -314,6 +323,7 @@ export default class AnimeGrid {
 
 
     openSearchBox(index){
+        this.hidePosterTitle();
         this.currentBangumiIndex = index;
         htmlEl.setAttribute('data-no-scroll',true);
         this.searchBoxEl.setAttribute('data-show',true);
@@ -421,6 +431,7 @@ export default class AnimeGrid {
             const item = document.createElement('div');
             item.className = 'anime-item';
             item.dataset.id = anime.id;
+            item.title = anime.title;
             const cover = document.createElement('img');
             cover.src = animePreviewUrl(anime);
             cover.addEventListener('error', () => { cover.src = getCoverURLById(anime.id); }, { once: true });
@@ -535,8 +546,46 @@ export default class AnimeGrid {
     }
     
     closeOverlays(){
+        this.hidePosterTitle();
         if (this.searchBoxEl.dataset.show === 'true') this.closeSearchBox();
         if (this.outputEl.dataset.show === 'true') this.closeOutput();
+    }
+
+    trackPosterTitle(id, { clientX, clientY }) {
+        const samePoster = this.hoveredPoster?.id === id;
+        this.hoveredPoster = { id, clientX, clientY };
+        const knownTitle = gridTitles.get(id);
+        if (knownTitle) {
+            this.showPosterTitle(knownTitle);
+        } else if (!samePoster) {
+            this.posterTitleEl.hidden = true;
+            fetchAnimeTitle(id).then(title => {
+                if (!title) return;
+                gridTitles.set(id, title);
+                if (this.hoveredPoster?.id === id) this.showPosterTitle(title);
+            }).catch(() => {
+                // Leave the cover usable if the title is temporarily unavailable.
+            });
+        }
+    }
+
+    showPosterTitle(title) {
+        const tooltip = this.posterTitleEl;
+        const { clientX, clientY } = this.hoveredPoster;
+        if (tooltip.textContent !== title) tooltip.textContent = title;
+        tooltip.hidden = false;
+        const left = Math.max(8, Math.min(clientX + 12, window.innerWidth - tooltip.offsetWidth - 8));
+        const below = clientY + 14;
+        const top = below + tooltip.offsetHeight + 8 <= window.innerHeight
+            ? below
+            : Math.max(8, clientY - tooltip.offsetHeight - 8);
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+    }
+
+    hidePosterTitle() {
+        this.hoveredPoster = null;
+        this.posterTitleEl.hidden = true;
     }
 
     downloadImage(){

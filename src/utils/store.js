@@ -1,5 +1,7 @@
 import { reactive } from 'vue'
 
+const posterData = ({ src, title }) => ({ src, title });
+
 export const store = reactive({
     ranklist: [
         { index: 0, urls: [] },
@@ -46,15 +48,10 @@ export const store = reactive({
     LoadSortableList(jsonobj) {
         this.sortablelist = [];
         if (!Array.isArray(jsonobj)) return;
-        for (let i = 0; i < jsonobj.length; i += 1) {
-            const url = jsonobj[i].src;
-            this.sortablelist.push({
-                src: url
-            });
-        }
+        this.sortablelist = jsonobj.map(posterData);
     },
-    AddNewAnime(src) {
-        this.ranklist[0].urls.push({ src: src });
+    AddNewAnime(src, title) {
+        this.ranklist[0].urls.push({ src, title });
     },
     getRankListJson() {
         const json1 = JSON.stringify(this.ranklist.map(item => {
@@ -62,21 +59,13 @@ export const store = reactive({
                 index: item.index,
                 name: item.name,
                 color: item.color,
-                urls: item.urls.map(url => {
-                    return {
-                        src: url.src
-                    };
-                })
+                urls: item.urls.map(posterData)
             };
         }), null, 2);
         return json1;
     },
     getSortableListJson() {
-        const json2 = JSON.stringify(this.sortablelist.map(item => {
-            return {
-                src: item.src
-            }
-        }), null, 2);
+        const json2 = JSON.stringify(this.sortablelist.map(posterData), null, 2);
         return json2;
     },
     DumpJson() {

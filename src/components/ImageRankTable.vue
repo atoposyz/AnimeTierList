@@ -82,10 +82,10 @@ export default {
 .image-rank-row {
   display: grid;
   grid-template-columns: 132px minmax(260px, 1fr) 42px;
-  gap: 10px;
-  min-height: 122px;
-  margin-bottom: 10px;
-  padding: 10px;
+  gap: 8px;
+  min-height: 108px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
   border: 1px solid rgba(31, 41, 55, 0.08);
   border-radius: 10px;
   background: #fbfcfd;
@@ -100,7 +100,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100px;
+  min-height: 92px;
   padding: 10px;
   border-radius: 8px;
   color: #111827;
@@ -150,7 +150,7 @@ export default {
   .image-rank-row {
     grid-template-columns: 76px minmax(0, 1fr) 36px;
     gap: 6px;
-    padding: 6px;
+    padding: 4px 6px;
   }
 
   .rank-name {

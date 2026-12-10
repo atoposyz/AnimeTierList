@@ -151,6 +151,21 @@ html[data-no-scroll="true"] {
     font-size: 13px;
 }
 
+:where(.grid-workspace) .grid-poster-title {
+    position: fixed;
+    z-index: 5;
+    box-sizing: border-box;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: #1f2937;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
 :where(.grid-workspace) .search-bangumis-box .foot {
     padding: 8px
 }
