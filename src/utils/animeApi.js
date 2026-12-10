@@ -7,6 +7,20 @@ const sixHours = 6 * 60 * 60 * 1000
 const oneDay = 4 * sixHours
 const popularLimit = 30
 const popularPageSize = 20
+const browseYear = 2026
+const browsePageSize = 50
+const movieCategory = 3
+
+export const animeBrowseFilters = [
+  { id: 'popular', label: '本年热门', title: '本年热门动画', load: fetchYearPopularAnime },
+  ...[1, 2, 3, 4].map(quarter => ({
+    id: `q${quarter}`,
+    label: `${browseYear}Q${quarter}`,
+    title: `${browseYear}Q${quarter} 动画`,
+    load: () => fetchQuarterAnime(quarter),
+  })),
+  { id: 'movies', label: '剧场版', title: `${browseYear} 年剧场版`, load: fetchYearMovies },
+]
 
 function imageUrl(id, size) {
   return `${bangumi}/v0/subjects/${id}/image?type=${size}`
@@ -83,6 +97,32 @@ export function searchGridAnime(endpoint, keyword = '') {
     const result = await requestJson(gridApi + endpoint + query)
     if (!Array.isArray(result)) throw new Error('Unexpected grid search response')
     return compactResults(result)
+  })
+}
+
+async function browseAnime(filters) {
+  const params = new URLSearchParams({ type: '2', year: browseYear, sort: 'date', limit: browsePageSize, ...filters })
+  const items = []
+  for (let offset = 0; ; offset += browsePageSize) {
+    params.set('offset', offset)
+    const page = await requestJson(`${bangumi}/v0/subjects?${params}`)
+    if (!Array.isArray(page.data) || !Number.isInteger(page.total)) throw new Error('Unexpected browse response')
+    items.push(...page.data)
+    if (!page.data.length || offset + browsePageSize >= page.total) return items.filter(anime => !anime.nsfw)
+  }
+}
+
+function fetchQuarterAnime(quarter) {
+  return cachedAnimeList(`bangumi:browse:${browseYear}:q${quarter}`, oneDay, async () => {
+    const months = [quarter * 3, quarter * 3 - 1, quarter * 3 - 2]
+    const pages = await Promise.all(months.map(month => browseAnime({ month })))
+    return compactResults(pages.flat().filter(anime => anime.platform !== '剧场版'))
+  })
+}
+
+function fetchYearMovies() {
+  return cachedAnimeList(`bangumi:browse:${browseYear}:movies`, oneDay, async () => {
+    return compactResults(await browseAnime({ cat: movieCategory }))
   })
 }
 

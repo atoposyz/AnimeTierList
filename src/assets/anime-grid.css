@@ -132,11 +132,14 @@ html[data-no-scroll="true"] {
     outline-offset: 1px;
 }
 
-:where(.grid-workspace) .grid-popular-button {
+:where(.grid-workspace) .grid-browse-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     margin: 8px 8px 0;
 }
 
-:where(.grid-workspace) .grid-popular-button[aria-pressed="true"] {
+:where(.grid-workspace) .grid-browse-filters [aria-pressed="true"] {
     border-color: var(--ranking-accent);
     background: #edf5f7;
     color: var(--ranking-accent-hover);

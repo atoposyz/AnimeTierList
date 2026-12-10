@@ -1,4 +1,4 @@
-import { animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchYearPopularAnime, searchGridAnime } from './animeApi.js';
+import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, searchGridAnime } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
 
 const htmlEl = document.documentElement;
@@ -61,7 +61,7 @@ export default class AnimeGrid {
         this.formEl = el.querySelector('form');
         this.searchInputEl = this.formEl[0];
         this.animeListEl = el.querySelector('.anime-list');
-        this.popularButtonEl = el.querySelector('[action="showYearPopular"]');
+        this.browseButtons = el.querySelectorAll('[data-anime-browse]');
         this.searchStatusEl = el.querySelector('.grid-search-status');
 
 
@@ -232,6 +232,8 @@ export default class AnimeGrid {
         
         el.onclick = e=>{
             const { target } = e;
+            const browseButton = target.closest('[data-anime-browse]');
+            if (browseButton) return this.showBrowse(browseButton.dataset.animeBrowse);
             const action = target.getAttribute('action');
             if(!action) return;
             
@@ -254,7 +256,9 @@ export default class AnimeGrid {
         <form>
             <input type="text" placeholder="输入关键词、回车查找动画">
         </form>
-        <button class="grid-popular-button ui-btn" type="button" action="showYearPopular" aria-pressed="false">本年热门</button>
+        <div class="grid-browse-filters" role="group" aria-label="浏览动画">
+            ${animeBrowseFilters.map(filter => `<button class="ui-btn" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
+        </div>
         <p class="grid-search-status" role="status" hidden></p>
         <div class="anime-list"></div>
         <div class="foot">
@@ -360,18 +364,26 @@ export default class AnimeGrid {
 
     searchFromAPI(keyword){
         if (keyword) return this.search('animes', keyword);
-        return this.loadSearchResults(() => gridSuggestions, false);
+        return this.loadSearchResults(() => gridSuggestions);
     }
 
     search(endpoint, keyword){
-        return this.loadSearchResults(() => searchGridAnime(endpoint, keyword), false);
+        return this.loadSearchResults(() => searchGridAnime(endpoint, keyword));
     }
 
-    showYearPopular(){
-        if (this.popularButtonEl.getAttribute('aria-pressed') === 'true') {
+    showBrowse(id){
+        if (this.browseFilter?.id === id) {
             return this.searchFromAPI(this.searchInputEl.value.trim());
         }
-        return this.loadSearchResults(fetchYearPopularAnime, true);
+        const filter = animeBrowseFilters.find(item => item.id === id);
+        if (filter) return this.loadSearchResults(filter.load, filter);
+    }
+
+    setBrowseFilter(filter){
+        this.browseFilter = filter;
+        for (const button of this.browseButtons) {
+            button.setAttribute('aria-pressed', String(button.dataset.animeBrowse === filter?.id));
+        }
     }
 
     setSearchStatus(message){
@@ -379,23 +391,23 @@ export default class AnimeGrid {
         this.searchStatusEl.hidden = !message;
     }
 
-    async loadSearchResults(load, popular){
+    async loadSearchResults(load, filter){
         const request = {};
         this.searchRequest = request;
-        this.popularButtonEl.setAttribute('aria-pressed', popular);
+        this.setBrowseFilter(filter);
         this.resetAnimeList([]);
-        this.setSearchStatus(popular ? '正在加载本年热门动画…' : '');
+        this.setSearchStatus(filter ? `正在加载${filter.title}…` : '');
         try {
             const animes = await load();
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
-            if (popular) {
-                const message = animes.length ? `本年热门 · ${animes.length} 部` : '暂时没有本年热门动画。';
+            if (filter) {
+                const message = animes.length ? `${filter.title} · ${animes.length} 部` : '这个分类暂时没有动画。';
                 this.setSearchStatus(message);
             }
         } catch {
             if (this.searchRequest !== request) return;
-            this.popularButtonEl.setAttribute('aria-pressed', 'false');
+            this.setBrowseFilter(null);
             this.setSearchStatus('加载失败，请重试。');
         } finally {
             if (this.searchRequest === request) this.searchRequest = undefined;

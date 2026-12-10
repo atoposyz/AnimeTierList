@@ -7,16 +7,17 @@
 			</div>
 
 			<div class="opt">
-				<div class="action-group" v-show="!ifimport && !ifsave">
+				<div class="action-group" v-show="!ifimport && !exportOpen">
 					<button class="btn btn-soft" @click="writer">{{ writertitle }}</button>
 					<button class="btn btn-danger-soft" @click="clearcontent">{{ cleartitle }}</button>
 				</div>
 				<div class="action-group">
-					<button class="btn" @click="changesave" v-show="!ifimport">{{ savetitle }}</button>
-					<button class="btn btn-secondary" @click="changeimport" v-show="!ifsave">{{ importtitle }}</button>
+					<button class="btn" :aria-expanded="exportOpen" @click="exportOpen = !exportOpen" v-show="!ifimport">
+						{{ exportOpen ? '收起导出' : '导出' }}
+					</button>
+					<button class="btn btn-secondary" @click="changeimport" v-show="!exportOpen">{{ importtitle }}</button>
 				</div>
-				<div class="action-group expanded" v-show="ifsave">
-					<button class="btn btn-soft" @click="saveLocally">保存到本地</button>
+				<div class="action-group expanded" v-show="exportOpen">
 					<button class="btn btn-soft" @click="savejson">导出 JSON</button>
 					<button class="btn btn-soft" @click="captureimg">导出图片</button>
 					<button class="btn btn-soft" @click="openCodeShare">分享码</button>
@@ -87,6 +88,9 @@
 				</div>
 				<div class="pool-actions">
 					<template v-if="editingPool">
+						<button type="button" class="btn btn-soft" :disabled="!poolPosters.length" @click="toggleAllPoolPosters">
+							{{ allPoolPostersSelected ? '取消全选' : '全选' }}
+						</button>
 						<button type="button" class="btn btn-soft" @click="closePoolEditor">取消</button>
 						<button type="button" class="btn btn-danger-soft" :disabled="!selectedPoolCount"
 							@click="confirmPoolDeletion">确认</button>
@@ -108,9 +112,7 @@ import SortableImageList from '@/components/SortableImageList.vue';
 import ImageRankTable from '@/components/ImageRankTable.vue';
 import RowSettingBox from './RowSettingBox.vue';
 import SearchAnimeBox from '@/components/SearchAnimeBox.vue';
-import { openStorageSettings, storageAllowed } from '@/utils/browserStorage.js';
 import { store } from '@/utils/store.js'
-import { saveTierDraft } from '@/utils/tierStorage.js';
 import { toPng } from 'html-to-image';
 import LZString from "lz-string";
 
@@ -127,12 +129,11 @@ export default {
 			iwriter: false,
 			ifsetting: false,
 			ifsearch: false,
-			ifsave: false,
+			exportOpen: false,
 			ifimport: false,
 			ifcodeshare: false,
 			ifcodeimport: false,
 			writertitle: "显示填表人",
-			savetitle: '保存 / 导出',
 			importtitle: "导入",
 			cleartitle: '清空分级',
 			settingindex: 1,
@@ -149,8 +150,14 @@ export default {
 		selectedPoolCount() {
 			return this.poolPosters.filter(poster => this.selectedPoolPosters.has(poster)).length;
 		},
+		allPoolPostersSelected() {
+			return this.poolPosters.length > 0 && this.selectedPoolCount === this.poolPosters.length;
+		},
 	},
 	methods: {
+		toggleAllPoolPosters() {
+			this.selectedPoolPosters = new Set(this.allPoolPostersSelected ? [] : this.poolPosters);
+		},
 		togglePoolSelection(poster) {
 			if (this.selectedPoolPosters.has(poster)) {
 				this.selectedPoolPosters.delete(poster);
@@ -200,20 +207,9 @@ export default {
 		clearcontent() {
 			store.ClearRankList();
 		},
-		changesave() {
-			this.ifsave = !this.ifsave;
-			this.savetitle = this.ifsave ? '收起保存' : '保存 / 导出';
-		},
 		changeimport() {
 			this.ifimport = !this.ifimport;
 			this.importtitle = this.ifimport ? "收起导入" : "导入";
-		},
-		saveLocally() {
-			if (!storageAllowed.value) {
-				openStorageSettings();
-				return;
-			}
-			alert(saveTierDraft() ? '已保存到本地！' : '当前浏览器无法保存榜单。');
 		},
 		async captureimg() {
 			const element = this.$refs.imageRankTable;
@@ -290,7 +286,7 @@ export default {
 				alert('导出失败：请检查网络，或确认图片服务允许跨域访问。');
 			} finally {
 				document.body.removeChild(container);
-				this.changesave();
+				this.exportOpen = false;
 			}
 		},
 
@@ -303,7 +299,7 @@ export default {
 			a.download = 'anime-tier-list.json';
 			a.click();
 			URL.revokeObjectURL(url);
-			this.changesave();
+			this.exportOpen = false;
 		},
 		loadjson(json_object) {
 			store.LoadRankList(json_object);
@@ -559,7 +555,7 @@ export default {
 
 .pool-actions {
 	display: flex;
-	flex-shrink: 0;
+	flex-wrap: wrap;
 	gap: 8px;
 }
 
@@ -681,6 +677,7 @@ export default {
 
 	.pool-heading {
 		align-items: flex-start;
+		flex-wrap: wrap;
 		gap: 10px;
 	}
 

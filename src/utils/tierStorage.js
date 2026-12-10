@@ -7,13 +7,8 @@ function snapshot() {
 }
 
 function saveSnapshot([rank, sortable]) {
-  const rankSaved = saveBrowserData('rank', rank)
-  const sortableSaved = saveBrowserData('sortable', sortable)
-  return rankSaved && sortableSaved
-}
-
-export function saveTierDraft() {
-  return saveSnapshot(snapshot())
+  saveBrowserData('rank', rank)
+  saveBrowserData('sortable', sortable)
 }
 
 function restoreDraft(key, apply) {

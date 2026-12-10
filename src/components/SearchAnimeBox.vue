@@ -21,14 +21,17 @@
             </div>
             <button class="submit-button" type="submit" :disabled="!keyword || searchingCurrentKeyword">搜索</button>
           </form>
-          <button class="view-button" type="button" :aria-pressed="popularView"
-            @click="popularView ? showSuggestions() : showPopular()">本年热门</button>
+          <div class="browse-filters" role="group" aria-label="浏览动画">
+            <button v-for="filter in animeBrowseFilters" :key="filter.id" class="view-button" type="button"
+              :aria-pressed="browseFilter?.id === filter.id"
+              @click="browseFilter?.id === filter.id ? showSuggestions() : showBrowse(filter)">{{ filter.label }}</button>
+          </div>
         </header>
 
         <div ref="resultsPane" class="search-content">
           <div class="results-heading">
             <h3>{{ listTitle }}</h3>
-            <span v-if="(popularView || submittedQuery) && status === 'ready' && results.length" role="status">
+            <span v-if="(browseFilter || submittedQuery) && status === 'ready' && results.length" role="status">
               共 {{ results.length }} 部
             </span>
           </div>
@@ -36,9 +39,9 @@
           <div v-if="status !== 'ready' || !results.length" class="search-state">
             <p role="status">{{ stateMessage }}</p>
             <button v-if="status === 'error'" class="retry-button" type="button"
-              @click="popularView ? showPopular() : search(submittedQuery)">重试</button>
+              @click="browseFilter ? showBrowse(browseFilter) : search(submittedQuery)">重试</button>
           </div>
-          <div v-else class="result-grid" :class="{ 'popular-grid': !popularView && !submittedQuery }">
+          <div v-else class="result-grid" :class="{ 'popular-grid': !browseFilter && !submittedQuery }">
             <button v-for="anime in results" :key="anime.id" class="poster-card" type="button"
               :aria-label="anime.title + (anime.year ? '（' + anime.year + '）' : '')"
               :aria-pressed="selected.has(anime.id)" :title="anime.title" @click="toggleSelection(anime)">
@@ -73,7 +76,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
-import { animeCoverUrl, animePreviewUrl, fetchYearPopularAnime, searchBangumiAnime } from '@/utils/animeApi.js'
+import { animeBrowseFilters, animeCoverUrl, animePreviewUrl, searchBangumiAnime } from '@/utils/animeApi.js'
 
 const emit = defineEmits(['closesearchbox'])
 // 参考番组计划 2026 年已播动画的在看与看过人数。
@@ -94,7 +97,7 @@ const searchInput = ref(null)
 const resultsPane = ref(null)
 const query = ref('')
 const submittedQuery = ref('')
-const popularView = ref(false)
+const browseFilter = ref(null)
 const results = ref(suggestions)
 const status = ref('ready')
 const posterErrors = reactive(new Map())
@@ -104,14 +107,14 @@ let activeRequest
 const keyword = computed(() => query.value.trim())
 const searchingCurrentKeyword = computed(() => status.value === 'loading' && submittedQuery.value === keyword.value)
 const listTitle = computed(() => {
-  if (popularView.value) return `${new Date().getFullYear()} 热门动画`
+  if (browseFilter.value) return browseFilter.value.title
   if (submittedQuery.value) return `「${submittedQuery.value}」的搜索结果`
   return '2026 热门推荐'
 })
 const stateMessage = computed(() => {
-  if (status.value === 'loading') return popularView.value ? '正在加载本年热门动画…' : '正在搜索动画…'
+  if (status.value === 'loading') return browseFilter.value ? `正在加载${browseFilter.value.title}…` : '正在搜索动画…'
   if (status.value === 'error') return '暂时无法连接番组计划。'
-  if (popularView.value) return '暂时没有本年热门动画。'
+  if (browseFilter.value) return '这个分类暂时没有动画。'
   return '没有找到动画，试试其他片名。'
 })
 
@@ -158,21 +161,21 @@ async function loadResults(load) {
 
 function search(term = keyword.value) {
   if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
-  popularView.value = false
+  browseFilter.value = null
   submittedQuery.value = term
   return loadResults(async () => (await searchBangumiAnime(term)).map(formatResult))
 }
 
-function showPopular() {
+function showBrowse(filter) {
   submittedQuery.value = ''
-  popularView.value = true
-  return loadResults(async () => (await fetchYearPopularAnime()).map(formatResult))
+  browseFilter.value = filter
+  return loadResults(async () => (await filter.load()).map(formatResult))
 }
 
 function showSuggestions() {
   cancelRequest()
   submittedQuery.value = ''
-  popularView.value = false
+  browseFilter.value = null
   showResults(suggestions)
 }
 
@@ -357,7 +360,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.search-header > .view-button {
+.browse-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 8px;
 }
 
