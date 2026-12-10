@@ -1,19 +1,23 @@
-import { animeCoverUrl as getCoverURLById, animePreviewUrl, fetchYearPopularAnime, searchGridAnime } from './animeApi.js';
+import { animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchYearPopularAnime, searchGridAnime } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
 
 const htmlEl = document.documentElement;
 
 const Images = {};
 
-const loadImage = (src,onOver)=>{
-    if(Images[src]) return onOver(Images[src]);
+const loadImage = (id, onLoad) => {
+    if (Images[id]) return onLoad(Images[id]);
     const el = new Image();
     el.crossOrigin = 'Anonymous';
-    el.src = src;
-    el.onload = ()=>{
-        onOver(el)
-        Images[src] = el;
-    }
+    el.onload = () => {
+        Images[id] = el;
+        onLoad(el);
+    };
+    el.onerror = () => {
+        el.onerror = null;
+        el.src = getCoverURLById(id);
+    };
+    el.src = animeDisplayCoverUrl(id);
 };
 
 
@@ -95,7 +99,7 @@ export default class AnimeGrid {
 
         const width = contentWidth + bodyMargin * 2;
         const height = contentHeight + bodyMargin * 2 + titleHeight;
-        const scale = 2;
+        const scale = Math.max(width, height) * 3 <= 4096 ? 3 : 2;
 
 
         canvas.width = width * scale;
@@ -472,7 +476,7 @@ export default class AnimeGrid {
                 continue;
             }
             
-            loadImage(getCoverURLById(id),el=>{
+            loadImage(id, el => {
                 if (bangumis[index] !== id) return;
                 const { naturalWidth, naturalHeight } = el;
                 const originRatio = el.naturalWidth / el.naturalHeight;
@@ -524,7 +528,7 @@ export default class AnimeGrid {
     downloadImage(){
         const fileName = `[动画盘点][${this.title}].jpg`;
         const mime = 'image/jpeg';
-        const imgURL = this.canvas.toDataURL(mime,0.8);
+        const imgURL = this.canvas.toDataURL(mime, 0.92);
         const linkEl = document.createElement('a');
         linkEl.download = fileName;
         linkEl.href = imgURL;

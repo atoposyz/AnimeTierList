@@ -2,7 +2,7 @@ import { cachedAnimeList } from './animeRequestCache.js'
 
 const bangumi = 'https://api.bgm.tv'
 const gridApi = 'https://lab.magiconch.com/api/bangumi/'
-const coverProxy = 'https://proxyz-tau.vercel.app/api/proxy-image?url='
+const coverProxy = 'https://proxyz-tau.vercel.app/api/proxy-image'
 const sixHours = 6 * 60 * 60 * 1000
 const oneDay = 4 * sixHours
 const popularLimit = 30
@@ -13,11 +13,29 @@ function imageUrl(id, size) {
 }
 
 export function animeCoverUrl(id) {
-  return coverProxy + encodeURIComponent(imageUrl(id, 'common'))
+  return `${coverProxy}?url=${encodeURIComponent(imageUrl(id, 'common'))}`
+}
+
+export function animeDisplayCoverUrl(id) {
+  return imageUrl(id, 'medium')
+}
+
+export function upgradeAnimeCover(source) {
+  try {
+    let url = new URL(source)
+    if (`${url.origin}${url.pathname}` === coverProxy) url = new URL(url.searchParams.get('url'))
+    if (url.origin === bangumi && url.searchParams.get('type') === 'common') {
+      const subject = url.pathname.match(/^\/v0\/subjects\/(\d+)\/image$/)
+      if (subject) return animeDisplayCoverUrl(subject[1])
+    }
+  } catch {
+    // Uploaded images and other imported sources can use a different URL format.
+  }
+  return source
 }
 
 export function animePreviewUrl(anime) {
-  return anime.preview || imageUrl(anime.id, 'medium')
+  return anime.preview || animeDisplayCoverUrl(anime.id)
 }
 
 function compactResults(items) {

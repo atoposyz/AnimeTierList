@@ -7,8 +7,8 @@
                 :aria-label="selectable ? '第 ' + (itemIndex + 1) + ' 张待排序海报' : undefined"
                 :aria-pressed="selectable ? selectedPosters.has(element) : undefined"
                 @click="selectable && $emit('toggle-selection', element)">
-                <img :src="element.src" :alt="selectable ? '' : '动画海报'" crossorigin="anonymous"
-                    loading="lazy" :draggable="selectable ? 'false' : undefined">
+                <img :src="upgradeAnimeCover(element.src)" :alt="selectable ? '' : '动画海报'" crossorigin="anonymous"
+                    loading="lazy" :draggable="selectable ? 'false' : undefined" @error="restoreCover($event, element.src)">
                 <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
             </component>
         </template>
@@ -18,6 +18,7 @@
 <script>
 import draggable from 'vuedraggable';
 import { store } from '@/utils/store.js';
+import { upgradeAnimeCover } from '@/utils/animeApi.js';
 
 const posterKeys = new WeakMap();
 let nextPosterKey = 0;
@@ -38,6 +39,11 @@ export default {
         };
     },
     methods: {
+        upgradeAnimeCover,
+        restoreCover(event, source) {
+            const image = event.currentTarget;
+            if (source && image.getAttribute('src') !== source) image.src = source;
+        },
         posterKey(poster) {
             if (!posterKeys.has(poster)) posterKeys.set(poster, ++nextPosterKey);
             return posterKeys.get(poster);
