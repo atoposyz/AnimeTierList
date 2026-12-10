@@ -15,6 +15,9 @@
 }
 
 .ranking-backdrop {
+  --poster-strip-width: clamp(1080px, 128vw, 2688px);
+  /* 1920 × 1120 的海报拼图包含 5 条等高图带。 */
+  --poster-row-height: calc(var(--poster-strip-width) * 224 / 1920);
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -22,16 +25,24 @@
   pointer-events: none;
 }
 
-.ranking-backdrop::before,
+.ranking-poster-row {
+  position: relative;
+  height: var(--poster-row-height);
+  overflow: hidden;
+  content-visibility: auto;
+}
+
+.ranking-poster-row::before,
 .ranking-backdrop::after {
   position: absolute;
   inset: 0;
   content: "";
 }
 
-.ranking-backdrop::before {
-  /* 番组计划海报按 12 列、5 行排布，相邻行错开半张。 */
-  background: url("./ranking-posters.webp") var(--ranking-poster-position, center top) / clamp(1080px, 128vw, 2688px) auto repeat;
+.ranking-poster-row::before {
+  background: url("./ranking-posters.webp")
+    var(--ranking-poster-x, center) calc(var(--poster-offset) * var(--poster-row-height))
+    / var(--poster-strip-width) auto repeat-x;
 }
 
 .ranking-backdrop::after {
@@ -40,20 +51,19 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ranking-backdrop::before {
-    --ranking-poster-travel: clamp(40px, 10vw, 144px);
-    inset-inline: calc(-1 * var(--ranking-poster-travel));
-    animation: ranking-poster-pan 32s ease-in-out -16s infinite alternate;
+  .ranking-poster-row::before {
+    inset-inline-start: calc(-1 * var(--poster-strip-width));
+    animation: ranking-poster-flow var(--poster-duration) linear infinite;
+  }
+
+  .ranking-poster-row:nth-child(even)::before {
+    animation-direction: reverse;
   }
 }
 
-@keyframes ranking-poster-pan {
-  from {
-    transform: translateX(calc(-1 * var(--ranking-poster-travel)));
-  }
-
+@keyframes ranking-poster-flow {
   to {
-    transform: translateX(var(--ranking-poster-travel));
+    transform: translateX(var(--poster-strip-width));
   }
 }
 

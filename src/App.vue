@@ -1,6 +1,6 @@
 <template>
   <div class="app-root">
-    <div class="ranking-backdrop" aria-hidden="true"></div>
+    <RankingBackdrop :first-row="route.meta.grid ? 1 : 0" />
     <header class="ranking-shell ranking-hero">
       <nav class="ranking-nav" aria-label="动画排行工具">
         <RouterLink :to="{ name: 'tier' }">动画分组</RouterLink>
@@ -32,6 +32,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppFooter from './components/Footer.vue'
+import RankingBackdrop from './components/RankingBackdrop.vue'
 import { store } from './utils/store.js'
 
 const route = useRoute()

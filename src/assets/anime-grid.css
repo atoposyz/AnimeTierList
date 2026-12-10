@@ -1,5 +1,5 @@
 .ranking-page.grid-mode {
-    --ranking-poster-position: right 0 top -210px;
+    --ranking-poster-x: right;
 }
 
 html[data-no-scroll="true"] {
