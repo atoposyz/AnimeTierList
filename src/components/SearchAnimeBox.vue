@@ -73,12 +73,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
-import { fetchYearPopularAnime } from '@/utils/popularAnime.js'
+import { animeCoverUrl, animePreviewUrl, fetchYearPopularAnime, searchBangumiAnime } from '@/utils/animeApi.js'
 
 const emit = defineEmits(['closesearchbox'])
-const searchEndpoint = 'https://api.bgm.tv/search/subject/'
-const coverEndpoint = 'https://api.bgm.tv/v0/subjects/'
-const coverProxy = 'https://proxyz-tau.vercel.app/api/proxy-image?url='
 // 参考番组计划 2026 年已播动画的在看与看过人数。
 const suggestions = [
   { id: 604826, name_cn: '超辉夜姬！' },
@@ -102,7 +99,6 @@ const results = ref(suggestions)
 const status = ref('ready')
 const posterErrors = reactive(new Map())
 const selected = reactive(new Map())
-const cache = new Map()
 let activeRequest
 
 const keyword = computed(() => query.value.trim())
@@ -120,13 +116,12 @@ const stateMessage = computed(() => {
 })
 
 function formatResult(anime) {
-  const image = coverEndpoint + anime.id + '/image?type='
   return {
-    id: Number(anime.id),
-    title: anime.name_cn?.trim() || anime.name?.trim() || '未命名动画',
-    year: /^[0-9]{4}/.exec(anime.air_date || anime.date || '')?.[0],
-    previewUrl: image + 'medium',
-    coverUrl: coverProxy + encodeURIComponent(image + 'common'),
+    id: anime.id,
+    title: anime.title || anime.name_cn,
+    year: /^[0-9]{4}/.exec(anime.date || '')?.[0],
+    previewUrl: animePreviewUrl(anime),
+    coverUrl: animeCoverUrl(anime.id),
   }
 }
 
@@ -142,18 +137,17 @@ function showResults(items) {
 }
 
 function cancelRequest() {
-  activeRequest?.abort()
   activeRequest = undefined
 }
 
 async function loadResults(load) {
   cancelRequest()
-  const request = new AbortController()
+  const request = {}
   activeRequest = request
   status.value = 'loading'
   if (resultsPane.value) resultsPane.value.scrollTop = 0
   try {
-    const items = await load(request.signal)
+    const items = await load()
     if (activeRequest === request) showResults(items)
   } catch {
     if (activeRequest === request) status.value = 'error'
@@ -166,28 +160,13 @@ function search(term = keyword.value) {
   if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
   popularView.value = false
   submittedQuery.value = term
-  return loadResults(async signal => {
-    const cached = cache.get(term)
-    if (cached) return cached
-    const params = new URLSearchParams({ type: '2', responseGroup: 'small', max_results: '12' })
-    const response = await fetch(searchEndpoint + encodeURIComponent(term) + '?' + params, { signal })
-    if (!response.ok) throw new Error('Search response: ' + response.status)
-    const data = await response.json()
-    if (!Array.isArray(data.list) && data.results !== 0) throw new Error('Unexpected search response')
-    const unique = new Map()
-    for (const anime of data.list || []) {
-      if (anime?.id && !unique.has(anime.id)) unique.set(anime.id, formatResult(anime))
-    }
-    const matches = Array.from(unique.values())
-    cache.set(term, matches)
-    return matches
-  })
+  return loadResults(async () => (await searchBangumiAnime(term)).map(formatResult))
 }
 
 function showPopular() {
   submittedQuery.value = ''
   popularView.value = true
-  return loadResults(async signal => (await fetchYearPopularAnime(signal)).map(formatResult))
+  return loadResults(async () => (await fetchYearPopularAnime()).map(formatResult))
 }
 
 function showSuggestions() {

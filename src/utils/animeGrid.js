@@ -1,16 +1,6 @@
-import { fetchYearPopularAnime } from './popularAnime.js';
+import { animeCoverUrl as getCoverURLById, animePreviewUrl, fetchYearPopularAnime, searchGridAnime } from './animeApi.js';
 
 const htmlEl = document.documentElement;
-
-const Caches = {};
-const get = async (url, signal) => {
-    if (Caches[url]) return Caches[url];
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-    const data = await response.json();
-    Caches[url] = data;
-    return data;
-};
 
 const Images = {};
 
@@ -27,10 +17,16 @@ const loadImage = (src,onOver)=>{
 
 
 const APIURL = `https://lab.magiconch.com/api/bangumi/`;
-const CORSurl = `https://proxyz-tau.vercel.app/api/proxy-image?url=`
-const NewImageURL = `https://api.bgm.tv/v0/subjects/`
-
-const getCoverURLById = id => `${CORSurl}${NewImageURL}${id}/image?type=common`;
+const gridSuggestions = [
+    { id: 464376, title: '败犬女主太多了！' },
+    { id: 389156, title: '地。-关于地球的运动-' },
+    { id: 431767, title: 'GIRLS BAND CRY' },
+    { id: 395378, title: '迷宫饭' },
+    { id: 372010, title: '狼与香辛料 行商邂逅贤狼' },
+    { id: 404809, title: '末日列车去哪里？' },
+    { id: 429644, title: '名侦探柯南：百万美元的五棱星' },
+    { id: 448478, title: '失忆投捕' },
+];
 
 export default class AnimeGrid {
     constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表' }) {
@@ -313,7 +309,6 @@ export default class AnimeGrid {
         this.searchFromAPI();
     }
     closeSearchBox(){
-        this.searchRequest?.abort();
         this.searchRequest = undefined;
         this.currentBangumiIndex = null;
         htmlEl.removeAttribute('data-no-scroll');
@@ -348,12 +343,12 @@ export default class AnimeGrid {
     }
 
     searchFromAPI(keyword){
-        return this.search('animes', keyword);
+        if (keyword) return this.search('animes', keyword);
+        return this.loadSearchResults(() => gridSuggestions, false);
     }
 
     search(endpoint, keyword){
-        const query = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
-        return this.loadSearchResults(signal => get(`${APIURL}${endpoint}${query}`, signal), false);
+        return this.loadSearchResults(() => searchGridAnime(endpoint, keyword), false);
     }
 
     showYearPopular(){
@@ -369,14 +364,13 @@ export default class AnimeGrid {
     }
 
     async loadSearchResults(load, popular){
-        this.searchRequest?.abort();
-        const request = new AbortController();
+        const request = {};
         this.searchRequest = request;
         this.popularButtonEl.setAttribute('aria-pressed', popular);
         this.resetAnimeList([]);
         this.setSearchStatus(popular ? '正在加载本年热门动画…' : '');
         try {
-            const animes = await load(request.signal);
+            const animes = await load();
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
             if (popular) {
@@ -398,12 +392,12 @@ export default class AnimeGrid {
             item.className = 'anime-item';
             item.dataset.id = anime.id;
             const cover = document.createElement('img');
-            cover.crossOrigin = 'anonymous';
-            cover.src = getCoverURLById(anime.id);
+            cover.src = animePreviewUrl(anime);
+            cover.addEventListener('error', () => { cover.src = getCoverURLById(anime.id); }, { once: true });
             cover.alt = '';
             cover.loading = 'lazy';
             const title = document.createElement('h3');
-            title.textContent = anime.name_cn || anime.name || anime.title;
+            title.textContent = anime.title;
             item.append(cover, title);
             return item;
         });
@@ -536,44 +530,3 @@ export default class AnimeGrid {
         }
     }
 }
-
-
-
-
-// 提前准备一份缓存
-Caches[`${APIURL}animes`] = [
-	{
-        "id": 464376,
-        "title": "败犬女主太多了！"
-    },
-    {
-        "id": 389156,
-        "title": "地。-关于地球的运动-"
-    },
-    {
-        "id": 431767,
-        "title": "GIRLS BAND CRY"
-    },
-    {
-        "id": 395378,
-        "title": "迷宫饭"
-    },
-    {
-        "id": 372010,
-        "title": "狼与香辛料 行商邂逅贤狼"
-    },
-    {
-        "id": 404809,
-        "title": "末日列车去哪里？"
-    },
-    {
-        "id": 429644,
-        "title": "名侦探柯南：百万美元的五棱星"
-    },
-    {
-        "id": 448478,
-        "title": "失忆投捕"
-    }
-]
-
-
