@@ -1,12 +1,14 @@
 <template>
 	<div class="app-root">
-		<header class="site-header">
-			<div class="container header-inner">
+		<header class="ranking-shell ranking-hero">
+			<nav class="ranking-nav" aria-label="动画排行工具">
+				<a href="./" aria-current="page">动画分组</a>
+				<a href="./grid/index.html">动画格子</a>
+			</nav>
+			<div class="ranking-hero-content">
 				<div>
-					<p class="eyebrow">Anime Tier List</p>
-					<h1>年度动画分级表</h1>
-					<p class="subtitle">搜索番剧海报，拖拽到不同等级里，整理属于你的年度动画榜单。</p>
-				<a class="btn btn-soft grid-link" href="./grid/index.html">切换到动画格子</a>
+					<h1>年度动画分组</h1>
+					<p>搜索动画，拖拽到不同档位，整理你的年度榜单。</p>
 				</div>
 				<div class="header-stats">
 					<span>{{ rankedCount }} 已分级</span>
@@ -15,7 +17,7 @@
 			</div>
 		</header>
 
-		<main class="home" @mouseup="change_event_handler">
+		<main class="ranking-shell ranking-surface" @mouseup="change_event_handler">
 			<section class="toolbar" aria-label="工具栏">
 				<div class="toolbar-copy">
 					<strong>编辑面板</strong>
@@ -81,7 +83,6 @@
 			<div ref="imageRankTable" class="imageranktable">
 				<div class="table-heading">
 					<div>
-						<p class="section-label">Tier Board</p>
 						<h2>动画分组</h2>
 					</div>
 					<div class="writer" v-show="iwriter">
@@ -98,7 +99,6 @@
 			<section class="pool-panel">
 				<div class="pool-heading">
 					<div>
-						<p class="section-label">Waiting Pool</p>
 						<h2>待排序动画</h2>
 					</div>
 					<span>点击加号添加番剧，拖到上方分级行中。</span>
@@ -464,50 +464,6 @@ export default {
 .app-root {
 	min-height: 100vh;
 	padding-bottom: 32px;
-	background:
-		radial-gradient(circle at top left, rgba(255, 139, 97, 0.18), transparent 32rem),
-		linear-gradient(135deg, #f7f9fc 0%, #eef4f8 45%, #fbfbf7 100%);
-}
-
-.site-header {
-	padding: 38px 0 18px;
-}
-
-.header-inner {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 24px;
-}
-
-.eyebrow,
-.section-label {
-	margin: 0 0 6px;
-	color: #2b7286;
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 0;
-	text-transform: uppercase;
-}
-
-.site-header h1 {
-	margin: 0;
-	color: #1f2937;
-	font-size: clamp(32px, 6vw, 58px);
-	font-weight: 800;
-	line-height: 1.04;
-}
-
-.subtitle {
-	max-width: 560px;
-	margin: 12px 0 0;
-	color: #5c6674;
-	font-size: 16px;
-}
-
-.grid-link {
-	margin-top: 12px;
-	text-decoration: none;
 }
 
 .header-stats {
@@ -522,24 +478,12 @@ export default {
 	align-items: center;
 	min-height: 34px;
 	padding: 0 12px;
-	border: 1px solid rgba(31, 41, 55, 0.08);
+	border: 1px solid rgba(255, 255, 255, 0.24);
 	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.72);
-	color: #3f4b5a;
+	background: rgba(15, 24, 39, 0.92);
+	color: #eff6ff;
 	font-size: 13px;
 	font-weight: 700;
-	backdrop-filter: blur(10px);
-}
-
-.home {
-	max-width: 1120px;
-	margin: 0 auto;
-	padding: 22px;
-	background: rgba(255, 255, 255, 0.78);
-	border: 1px solid rgba(31, 41, 55, 0.08);
-	border-radius: 18px;
-	box-shadow: 0 24px 70px rgba(31, 41, 55, 0.12);
-	backdrop-filter: blur(16px);
 }
 
 .toolbar {
@@ -589,7 +533,7 @@ export default {
 	border: 1px solid transparent;
 	border-radius: 8px;
 	padding: 0 14px;
-	background: #236f86;
+	background: var(--ranking-accent);
 	color: white;
 	font-size: 14px;
 	font-weight: 700;
@@ -601,7 +545,7 @@ export default {
 
 .btn:hover {
 	transform: translateY(-2px);
-	background: #19596d;
+	background: var(--ranking-accent-hover);
 	box-shadow: 0 12px 24px rgba(35, 111, 134, 0.22);
 }
 
@@ -788,11 +732,6 @@ export default {
 }
 
 @media (max-width: 760px) {
-	.site-header {
-		padding-top: 24px;
-	}
-
-	.header-inner,
 	.toolbar,
 	.table-heading,
 	.pool-heading {
@@ -804,11 +743,6 @@ export default {
 	.opt,
 	.action-group {
 		justify-content: flex-start;
-	}
-
-	.home {
-		padding: 12px;
-		border-radius: 14px;
 	}
 
 	.imageranktable,

@@ -1,5 +1,5 @@
 <template>
-    <footer class="footer">
+    <footer class="ranking-shell ranking-footer footer">
         <div class="footer-links">
             <a href="https://atoposyz.github.io">返回主站</a>
             <a href="https://github.com/atoposyz/AnimeTierList" target="_blank" rel="noopener">GitHub</a>
@@ -33,10 +33,8 @@ export default {
 .footer {
     display: grid;
     gap: 12px;
-    max-width: 1120px;
     margin: 18px auto 0;
     padding: 20px 12px 8px;
-    color: #667085;
     text-align: center;
     font-size: 13px;
 }
@@ -51,7 +49,6 @@ export default {
 }
 
 .footer-links a {
-    color: #236f86;
     font-weight: 800;
 }
 
@@ -67,7 +64,7 @@ export default {
 }
 
 .footer a {
-    color: #236f86;
+    color: #e5edf8;
 }
 
 .footer a:hover {

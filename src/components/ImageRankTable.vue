@@ -117,12 +117,17 @@ export default {
 
 @media (max-width: 680px) {
   .image-rank-row {
-    grid-template-columns: 90px minmax(220px, 1fr) 38px;
-    min-width: 430px;
+    grid-template-columns: 76px minmax(0, 1fr) 36px;
+    gap: 6px;
+    padding: 6px;
   }
 
   .rank-name {
     font-size: 15px;
+  }
+
+  .settings {
+    width: 100%;
   }
 }
 </style>

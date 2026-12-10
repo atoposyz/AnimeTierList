@@ -4,32 +4,42 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111a28">
     <title>动画自定义个人喜好表生成器</title>
     <meta name=keywords content="动画生涯,个人喜好表生成器,神奇海螺试验场,magiconch,卜卜口">
     <link rel="icon" href="./favicon.png" />
+    <link rel="stylesheet" href="../ranking-theme.css">
     <link rel="stylesheet" href="anime-grid.css">
 </head>
-<body>
-    <nav class="ranking-nav" aria-label="动画排行工具">
-        <a href="../">切换到动画分组</a>
-    </nav>
-
-    <div class = "diy-title" onclick="opendiybox()">点击展开/折叠标签列表</div>
-    <div class = "diy-grid-box" id = "diy-grid-box" style = "overflow: hidden; transition: height 0.2s;">
-        <form class = diy-form>
-            <input type="text" placeholder="回车添加标签，点击取消对应标签">
-        </form>
-        <div class = "tag-list"></div>
-        <div class = "tag-done" onclick="opendiybox(); generatebox()">选好啦</div>
-    </div>
-
-    <div class="anime-grid-box"></div>
-    <div class="more-link-box">
-        <a href="index.html">切换到动画个人喜好表</a><br>
-        <a href="ex.html">切换到本年度最喜欢的动画排序</a><br>
-        <a href="https://atoposyz.github.io/">返回主网站</a>
-    </div>
-    <footer>
+<body class="ranking-page">
+    <header class="ranking-shell ranking-hero">
+        <nav class="ranking-nav" aria-label="动画排行工具">
+            <a href="../">动画分组</a>
+            <a href="index.html" aria-current="true">动画格子</a>
+        </nav>
+        <div>
+            <h1>自定义动画格子</h1>
+            <p>用自己选的类别生成格子，再填入喜欢的动画。</p>
+        </div>
+    </header>
+    <main class="ranking-shell ranking-surface grid-workspace">
+        <nav class="ranking-tabs" aria-label="格子模式">
+            <a href="index.html">个人喜好</a>
+            <a href="ex.html">年度 Top 20</a>
+            <a href="diy.html" aria-current="page">自定义</a>
+        </nav>
+        <button class="ui-btn diy-title" type="button" onclick="opendiybox()">展开或折叠标签列表</button>
+        <div class="diy-grid-box" id="diy-grid-box" style="overflow: hidden; transition: height 0.2s;">
+            <form class="diy-form">
+                <input type="text" aria-label="添加标签" placeholder="回车添加标签，点击标签移除">
+            </form>
+            <div class="tag-list"></div>
+            <button class="ui-btn tag-done" type="button" onclick="opendiybox(); generatebox()">生成格子</button>
+        </div>
+        <div class="anime-grid-box"></div>
+    </main>
+    <footer class="ranking-shell ranking-footer grid-footer">
+        <a href="https://atoposyz.github.io/">返回主站</a>
         <div class="beian" m="y-2"><a href="https://icp.gov.moe/?keyword=20240313" target="_blank" rel="noopener">萌ICP备20240313号</a></div>
         <a href="https://github.com/atoposyz/AnimeTierList" target="_blank" rel="noopener">GitHub</a>
         <span>修改自<a href="https://github.com/itorr/anime-grid" target="_blank">@卜卜口</a></span>

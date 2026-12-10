@@ -4,25 +4,34 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111a28">
     <title>本年度最喜欢的20部动画</title>
     <meta name=keywords content="动画生涯,个人喜好表生成器,神奇海螺试验场,magiconch,卜卜口">
     <link rel="icon" href="./favicon.png" />
+    <link rel="stylesheet" href="../ranking-theme.css">
     <link rel="stylesheet" href="anime-grid.css">
 </head>
-<body>
-    <nav class="ranking-nav" aria-label="动画排行工具">
-        <a href="../">切换到动画分组</a>
-    </nav>
-    <div class = "anime-number">
-        
-    </div>
-    <div class="anime-grid-box"></div>
-    <div class="more-link-box">
-        <a href="index.html">回到动画个人喜好表</a><br>
-        <a href="diy.html">我想自己写关键词</a><br>
-        <a href="https://atoposyz.github.io/">返回主网站</a>
-    </div>
-    <footer>
+<body class="ranking-page">
+    <header class="ranking-shell ranking-hero">
+        <nav class="ranking-nav" aria-label="动画排行工具">
+            <a href="../">动画分组</a>
+            <a href="index.html" aria-current="true">动画格子</a>
+        </nav>
+        <div>
+            <h1>年度动画 Top 20</h1>
+            <p>按名次填入最喜欢的 20 部动画，生成年度榜单。</p>
+        </div>
+    </header>
+    <main class="ranking-shell ranking-surface grid-workspace">
+        <nav class="ranking-tabs" aria-label="格子模式">
+            <a href="index.html">个人喜好</a>
+            <a href="ex.html" aria-current="page">年度 Top 20</a>
+            <a href="diy.html">自定义</a>
+        </nav>
+        <div class="anime-grid-box"></div>
+    </main>
+    <footer class="ranking-shell ranking-footer grid-footer">
+        <a href="https://atoposyz.github.io/">返回主站</a>
         <div class="beian" m="y-2"><a href="https://icp.gov.moe/?keyword=20240313" target="_blank" rel="noopener">萌ICP备20240313号</a></div>
         <a href="https://github.com/atoposyz/AnimeTierList" target="_blank" rel="noopener">GitHub</a>
         <span>修改自<a href="https://github.com/itorr/anime-grid" target="_blank">@卜卜口</a></span>
