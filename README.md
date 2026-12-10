@@ -1,11 +1,13 @@
-# AnimeTireList
+# AnimeTierList
 
-一个只有每年年末才有用的动画tierlist
+年度动画排行工具，包含动画分组和动画格子。
 
 ## 食用方法
 
-1. 点击<a href="https://atoposyz.github.io/AnimeTierList/">链接</a>即可使用
+1. 打开[动画分组](https://atoposyz.github.io/AnimeTierList/)或[动画格子](https://atoposyz.github.io/AnimeTierList/grid/)。动画格子包含个人喜好表、年度 Top 20 和自定义格子。
 2. 当您发现网页在搜索动画和展示图片不尽人意时，可以等一下小水管的服务器，也可以选择手动构建来提高浏览体验
+
+Vue 分组页在 `src/`，格子页和静态资源在 `public/grid/`。运行 `pnpm build` 会把两个工具一起输出到 `dist/`。推送到 `store` 分支后，现有 GitHub Actions 会发布整份产物。
 
 ### 提高浏览体验
 

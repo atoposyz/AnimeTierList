@@ -6,6 +6,7 @@
 					<p class="eyebrow">Anime Tier List</p>
 					<h1>年度动画分级表</h1>
 					<p class="subtitle">搜索番剧海报，拖拽到不同等级里，整理属于你的年度动画榜单。</p>
+				<a class="btn btn-soft grid-link" href="./grid/index.html">切换到动画格子</a>
 				</div>
 				<div class="header-stats">
 					<span>{{ rankedCount }} 已分级</span>
@@ -502,6 +503,11 @@ export default {
 	margin: 12px 0 0;
 	color: #5c6674;
 	font-size: 16px;
+}
+
+.grid-link {
+	margin-top: 12px;
+	text-decoration: none;
 }
 
 .header-stats {
