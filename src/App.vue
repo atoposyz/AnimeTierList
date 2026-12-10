@@ -24,7 +24,8 @@
       </KeepAlive>
     </RouterView>
 
-    <AppFooter />
+    <AppFooter @storage-settings="openStorageSettings" />
+    <StorageConsent v-if="storageSettingsOpen" />
   </div>
 </template>
 
@@ -33,7 +34,12 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppFooter from './components/Footer.vue'
 import RankingBackdrop from './components/RankingBackdrop.vue'
+import StorageConsent from './components/StorageConsent.vue'
+import { openStorageSettings, storageSettingsOpen } from './utils/browserStorage.js'
 import { store } from './utils/store.js'
+import { useTierStorage } from './utils/tierStorage.js'
+
+useTierStorage()
 
 const route = useRoute()
 const lastGridMode = ref('favorites')

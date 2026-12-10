@@ -1,4 +1,5 @@
 import { animeCoverUrl as getCoverURLById, animePreviewUrl, fetchYearPopularAnime, searchGridAnime } from './animeApi.js';
+import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
 
 const htmlEl = document.documentElement;
 
@@ -29,12 +30,14 @@ const gridSuggestions = [
 ];
 
 export default class AnimeGrid {
-    constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表' }) {
+    constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表', initialBangumis, edited = false }) {
         this.el = el;
 
         this.key = key;
         this.types = types;
-        this.bangumis = [];
+        this.bangumis = initialBangumis ? [...initialBangumis] : [];
+        this.edited = edited;
+        this.storageInitialized = storageAllowed.value;
 
         this.title = title;
 
@@ -44,7 +47,7 @@ export default class AnimeGrid {
         this.aninum = aninum;
         
 
-        this.getBangumisFormLocalStorage();
+        if (!initialBangumis) this.restoreBangumis();
         this.deleteExBangumis()
 
         el.innerHTML = this.generatorHTML({ title });
@@ -278,18 +281,26 @@ export default class AnimeGrid {
         return this.bangumis.map(i=>String( i || 0 )).join(',')
     }
 
-    getBangumisFormLocalStorage(){
-        
-        if(!window.localStorage) return this.generatorDefaultBangumis();
-
-        const bangumisText = localStorage.getItem(this.key);
+    restoreBangumis(){
+        const bangumisText = readBrowserData(this.key);
 
         if(!bangumisText) return this.generatorDefaultBangumis();
 
         this.bangumis = bangumisText.split(/,/g).map(i=>/^\d+$/.test(i) ? +i : i);
     }
     saveBangumisToLocalStorage(){
-        localStorage.setItem(this.key,this.getBangumiIdsText());
+        saveBrowserData(this.key, this.getBangumiIdsText());
+    }
+
+    resumeStorage(){
+        if (!this.storageInitialized && !this.edited) {
+            this.restoreBangumis();
+            this.deleteExBangumis();
+            this.drawBangumis();
+        } else {
+            this.saveBangumisToLocalStorage();
+        }
+        this.storageInitialized = true;
     }
 
 
@@ -329,6 +340,7 @@ export default class AnimeGrid {
         if(this.currentBangumiIndex === null) return;
 
         this.bangumis[this.currentBangumiIndex] = value;
+        this.edited = true;
         this.saveBangumisToLocalStorage();
         this.drawBangumis();
 

@@ -16,7 +16,7 @@
 					<button class="btn btn-secondary" @click="changeimport" v-show="!ifsave">{{ importtitle }}</button>
 				</div>
 				<div class="action-group expanded" v-show="ifsave">
-					<button class="btn btn-soft" @click="save_data_into_cookie">{{ cache_title }}</button>
+					<button class="btn btn-soft" @click="saveLocally">保存到本地</button>
 					<button class="btn btn-soft" @click="savejson">导出 JSON</button>
 					<button class="btn btn-soft" @click="captureimg">导出图片</button>
 					<button class="btn btn-soft" @click="openCodeShare">分享码</button>
@@ -108,8 +108,9 @@ import SortableImageList from '@/components/SortableImageList.vue';
 import ImageRankTable from '@/components/ImageRankTable.vue';
 import RowSettingBox from './RowSettingBox.vue';
 import SearchAnimeBox from '@/components/SearchAnimeBox.vue';
-import Cookies from 'js-cookie';
+import { openStorageSettings, storageAllowed } from '@/utils/browserStorage.js';
 import { store } from '@/utils/store.js'
+import { saveTierDraft } from '@/utils/tierStorage.js';
 import { toPng } from 'html-to-image';
 import LZString from "lz-string";
 
@@ -132,7 +133,6 @@ export default {
 			ifcodeimport: false,
 			writertitle: "显示填表人",
 			savetitle: '保存 / 导出',
-			cache_title: '保存到本地',
 			importtitle: "导入",
 			cleartitle: '清空分级',
 			settingindex: 1,
@@ -149,9 +149,6 @@ export default {
 		selectedPoolCount() {
 			return this.poolPosters.filter(poster => this.selectedPoolPosters.has(poster)).length;
 		},
-	},
-	mounted() {
-		this.load_data_from_cookie();
 	},
 	methods: {
 		togglePoolSelection(poster) {
@@ -183,12 +180,6 @@ export default {
 		clear_ranklist() {
 			store.ClearRankList();
 		},
-		set_cookie(name, value) {
-			Cookies.set(name, value, { expires: 30 });
-		},
-		get_cookie(name) {
-			return Cookies.get(name);
-		},
 		handleopensettingbox(index) {
 			this.settingindex = index;
 			this.ifsetting = true;
@@ -217,60 +208,12 @@ export default {
 			this.ifimport = !this.ifimport;
 			this.importtitle = this.ifimport ? "收起导入" : "导入";
 		},
-		save_data_into_cookie(flag = true) {
-			this.set_local("rank", JSON.stringify(store.ranklist));
-			this.set_local("sortable", JSON.stringify(store.sortablelist));
-			this.load_data_from_cookie();
-
-			if (flag) {
-				alert("已保存到本地！");
-			}
-		},
-
-		set_local(key, value) {
-			try {
-				localStorage.setItem(key, value);
-			} catch (e) {
-				console.error('localStorage 写入失败:', e);
-				alert('本地存储失败，可能是空间不足或浏览器限制。');
-			}
-		},
-
-		get_local(key) {
-			try {
-				return localStorage.getItem(key);
-			} catch (e) {
-				console.error('localStorage 读取失败:', e);
-				return null;
-			}
-		},
-
-		load_main_data_from_cookie() {
-			const json_string = this.get_local("rank");
-			if (json_string == null || json_string == "") {
-				this.save_data_into_cookie(false);
+		saveLocally() {
+			if (!storageAllowed.value) {
+				openStorageSettings();
 				return;
 			}
-			const json_object = JSON.parse(json_string);
-			this.loadjson(json_object);
-		},
-		load_sort_data_from_cookie() {
-			const json_string = this.get_local("sortable");
-			if (json_string == null || json_string == "") {
-				this.save_data_into_cookie(false);
-				return;
-			}
-			const json_object = JSON.parse(json_string);
-			this.loadsortjson(json_object);
-		},
-		load_data_from_cookie() {
-			this.load_main_data_from_cookie();
-			this.load_sort_data_from_cookie();
-		},
-		clear_local_cache() {
-			localStorage.removeItem("rank");
-			localStorage.removeItem("sortable");
-			alert("本地缓存已清空。");
+			alert(saveTierDraft() ? '已保存到本地！' : '当前浏览器无法保存榜单。');
 		},
 		async captureimg() {
 			const element = this.$refs.imageRankTable;

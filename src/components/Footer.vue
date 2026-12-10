@@ -4,6 +4,7 @@
             <a href="https://atoposyz.github.io">返回主站</a>
             <a href="https://github.com/atoposyz/AnimeTierList" target="_blank" rel="noopener">GitHub</a>
             <a href="https://bgm.tv/" target="_blank" rel="noopener">Bangumi</a>
+            <button type="button" class="storage-settings" @click="$emit('storage-settings')">存储设置</button>
         </div>
         <div class="beian">
             <a href="https://icp.gov.moe/?keyword=20240313" target="_blank" rel="noopener">
@@ -25,7 +26,8 @@
 
 <script>
 export default {
-    name: 'AppFooter'
+    name: 'AppFooter',
+    emits: ['storage-settings'],
 };
 </script>
 
@@ -50,6 +52,20 @@ export default {
 
 .footer-links a {
     font-weight: 800;
+}
+
+.storage-settings {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.storage-settings:hover {
+    text-decoration: underline;
 }
 
 .beian a {

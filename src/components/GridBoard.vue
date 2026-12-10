@@ -23,8 +23,9 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import AnimeGrid from '@/utils/animeGrid.js'
+import { storageAllowed } from '@/utils/browserStorage.js'
 
 const props = defineProps({
   mode: { type: String, required: true },
@@ -43,7 +44,7 @@ let grid
 
 function renderGrid(options) {
   grid?.closeOverlays()
-  grid = new AnimeGrid({ el: canvasRoot.value, ...options })
+  grid = new AnimeGrid({ el: canvasRoot.value, ...options, initialBangumis: grid?.bangumis, edited: grid?.edited })
 }
 
 function addTag() {
@@ -94,6 +95,10 @@ onMounted(() => {
       copyRight: '我的年度动画榜单',
     })
   }
+})
+
+watch(storageAllowed, allowed => {
+  if (allowed) grid?.resumeStorage()
 })
 
 onDeactivated(() => grid?.closeOverlays())

@@ -76,8 +76,8 @@ export default {
 }
 
 .image-item {
-    width: 74px;
-    height: 102px;
+    width: 92px;
+    height: 128px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -140,8 +140,8 @@ export default {
 
 @media (max-width: 680px) {
     .image-item {
-        width: 62px;
-        height: 88px;
+        width: 72px;
+        height: 100px;
     }
 }
 </style>
