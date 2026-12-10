@@ -14,16 +14,47 @@
   font: 15px/1.6 Inter, "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
-.ranking-page::before {
+.ranking-backdrop {
   position: absolute;
   z-index: -1;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.ranking-backdrop::before,
+.ranking-backdrop::after {
+  position: absolute;
+  inset: 0;
   content: "";
+}
+
+.ranking-backdrop::before {
   /* 番组计划海报按 12 列、5 行排布，相邻行错开半张。 */
-  background:
-    linear-gradient(180deg, rgb(10 16 28 / 56%), rgb(10 16 28 / 69%) 420px, rgb(10 16 28 / 82%) 1100px),
-    url("./ranking-posters.webp") var(--ranking-poster-position, center top) / clamp(1080px, 128vw, 2688px) auto repeat;
+  background: url("./ranking-posters.webp") var(--ranking-poster-position, center top) / clamp(1080px, 128vw, 2688px) auto repeat;
+}
+
+.ranking-backdrop::after {
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(10 16 28 / 56%), rgb(10 16 28 / 69%) 420px, rgb(10 16 28 / 82%) 1100px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ranking-backdrop::before {
+    --ranking-poster-travel: clamp(40px, 10vw, 144px);
+    inset-inline: calc(-1 * var(--ranking-poster-travel));
+    animation: ranking-poster-pan 32s ease-in-out -16s infinite alternate;
+  }
+}
+
+@keyframes ranking-poster-pan {
+  from {
+    transform: translateX(calc(-1 * var(--ranking-poster-travel)));
+  }
+
+  to {
+    transform: translateX(var(--ranking-poster-travel));
+  }
 }
 
 .ranking-shell {

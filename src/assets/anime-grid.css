@@ -132,6 +132,22 @@ html[data-no-scroll="true"] {
     outline-offset: 1px;
 }
 
+:where(.grid-workspace) .grid-popular-button {
+    margin: 8px 8px 0;
+}
+
+:where(.grid-workspace) .grid-popular-button[aria-pressed="true"] {
+    border-color: var(--ranking-accent);
+    background: #edf5f7;
+    color: var(--ranking-accent-hover);
+}
+
+:where(.grid-workspace) .grid-search-status {
+    margin: 8px 10px 0;
+    color: #53647b;
+    font-size: 13px;
+}
+
 :where(.grid-workspace) .search-bangumis-box .foot {
     padding: 8px
 }
@@ -141,10 +157,11 @@ html[data-no-scroll="true"] {
 }
 
 :where(.grid-workspace) .anime-list {
-    pointer-events: none;
     padding: 4px;
     max-width: 512px;
-    overflow: hidden;
+    max-height: min(50dvh, 480px);
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 
 :where(.grid-workspace) .anime-list .anime-item {

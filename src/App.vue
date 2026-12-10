@@ -1,5 +1,6 @@
 <template>
   <div class="app-root">
+    <div class="ranking-backdrop" aria-hidden="true"></div>
     <header class="ranking-shell ranking-hero">
       <nav class="ranking-nav" aria-label="动画排行工具">
         <RouterLink :to="{ name: 'tier' }">动画分组</RouterLink>

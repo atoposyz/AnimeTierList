@@ -7,7 +7,7 @@
           <div class="heading-row">
             <div>
               <h2 id="anime-search-title">添加动画</h2>
-              <p>点选海报，将动画加入待排序区。</p>
+              <p>可多选海报，确认后加入待排序区。</p>
             </div>
             <button class="icon-button" type="button" aria-label="关闭" @click="dismiss">×</button>
           </div>
@@ -21,29 +21,33 @@
             </div>
             <button class="submit-button" type="submit" :disabled="!keyword || searchingCurrentKeyword">搜索</button>
           </form>
+          <button class="view-button" type="button" :aria-pressed="popularView"
+            @click="popularView ? showSuggestions() : showPopular()">本年热门</button>
         </header>
 
         <div ref="resultsPane" class="search-content">
           <div class="results-heading">
-            <h3>{{ submittedQuery ? '「' + submittedQuery + '」的搜索结果' : '2026 热门动画' }}</h3>
-            <span v-if="submittedQuery && status === 'ready' && results.length" role="status">共 {{ results.length }} 部</span>
+            <h3>{{ listTitle }}</h3>
+            <span v-if="(popularView || submittedQuery) && status === 'ready' && results.length" role="status">
+              共 {{ results.length }} 部
+            </span>
           </div>
 
           <div v-if="status !== 'ready' || !results.length" class="search-state">
             <p role="status">{{ stateMessage }}</p>
             <button v-if="status === 'error'" class="retry-button" type="button"
-              @click="search(submittedQuery)">重试</button>
+              @click="popularView ? showPopular() : search(submittedQuery)">重试</button>
           </div>
-          <div v-else class="result-grid" :class="{ 'popular-grid': !submittedQuery }">
+          <div v-else class="result-grid" :class="{ 'popular-grid': !popularView && !submittedQuery }">
             <button v-for="anime in results" :key="anime.id" class="poster-card" type="button"
-              :aria-label="'添加 ' + anime.title + (anime.year ? '（' + anime.year + '）' : '')"
-              :title="anime.title" @click="addAnime(anime)">
+              :aria-label="anime.title + (anime.year ? '（' + anime.year + '）' : '')"
+              :aria-pressed="selected.has(anime.id)" :title="anime.title" @click="toggleSelection(anime)">
               <span class="poster-art">
                 <img v-if="(posterErrors.get(anime.id) || 0) < 2"
                   :src="posterErrors.get(anime.id) ? anime.coverUrl : anime.previewUrl"
                   alt="" loading="lazy" decoding="async" @error="recordPosterError(anime.id)">
                 <span v-else class="poster-placeholder">暂无海报</span>
-                <span class="poster-add" aria-hidden="true">+</span>
+                <span class="poster-add" aria-hidden="true">{{ selected.has(anime.id) ? '✓' : '+' }}</span>
               </span>
               <span class="poster-caption">
                 <span class="poster-title">{{ anime.title }}</span>
@@ -52,6 +56,15 @@
             </button>
           </div>
         </div>
+        <footer class="selection-bar">
+          <span role="status">已选 {{ selected.size }} 部</span>
+          <div class="selection-actions">
+            <button class="view-button" type="button" @click="dismiss">取消</button>
+            <button class="submit-button" type="button" :disabled="!selected.size" @click="confirmSelection">
+              确认加入
+            </button>
+          </div>
+        </footer>
       </div>
     </dialog>
   </Teleport>
@@ -60,6 +73,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
+import { fetchYearPopularAnime } from '@/utils/popularAnime.js'
 
 const emit = defineEmits(['closesearchbox'])
 const searchEndpoint = 'https://api.bgm.tv/search/subject/'
@@ -83,26 +97,34 @@ const searchInput = ref(null)
 const resultsPane = ref(null)
 const query = ref('')
 const submittedQuery = ref('')
+const popularView = ref(false)
 const results = ref(suggestions)
 const status = ref('ready')
 const posterErrors = reactive(new Map())
+const selected = reactive(new Map())
 const cache = new Map()
 let activeRequest
 
 const keyword = computed(() => query.value.trim())
 const searchingCurrentKeyword = computed(() => status.value === 'loading' && submittedQuery.value === keyword.value)
+const listTitle = computed(() => {
+  if (popularView.value) return `${new Date().getFullYear()} 热门动画`
+  if (submittedQuery.value) return `「${submittedQuery.value}」的搜索结果`
+  return '2026 热门推荐'
+})
 const stateMessage = computed(() => {
-  if (status.value === 'loading') return '正在搜索动画…'
+  if (status.value === 'loading') return popularView.value ? '正在加载本年热门动画…' : '正在搜索动画…'
   if (status.value === 'error') return '暂时无法连接番组计划。'
+  if (popularView.value) return '暂时没有本年热门动画。'
   return '没有找到动画，试试其他片名。'
 })
 
 function formatResult(anime) {
   const image = coverEndpoint + anime.id + '/image?type='
   return {
-    id: anime.id,
+    id: Number(anime.id),
     title: anime.name_cn?.trim() || anime.name?.trim() || '未命名动画',
-    year: /^[0-9]{4}/.exec(anime.air_date || '')?.[0],
+    year: /^[0-9]{4}/.exec(anime.air_date || anime.date || '')?.[0],
     previewUrl: image + 'medium',
     coverUrl: coverProxy + encodeURIComponent(image + 'common'),
   }
@@ -119,28 +141,38 @@ function showResults(items) {
   if (resultsPane.value) resultsPane.value.scrollTop = 0
 }
 
-async function search(term = keyword.value) {
-  if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
+function cancelRequest() {
   activeRequest?.abort()
   activeRequest = undefined
-  submittedQuery.value = term
+}
 
-  const cached = cache.get(term)
-  if (cached) {
-    showResults(cached)
-    return
-  }
-
+async function loadResults(load) {
+  cancelRequest()
   const request = new AbortController()
   activeRequest = request
   status.value = 'loading'
   if (resultsPane.value) resultsPane.value.scrollTop = 0
   try {
+    const items = await load(request.signal)
+    if (activeRequest === request) showResults(items)
+  } catch {
+    if (activeRequest === request) status.value = 'error'
+  } finally {
+    if (activeRequest === request) activeRequest = undefined
+  }
+}
+
+function search(term = keyword.value) {
+  if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
+  popularView.value = false
+  submittedQuery.value = term
+  return loadResults(async signal => {
+    const cached = cache.get(term)
+    if (cached) return cached
     const params = new URLSearchParams({ type: '2', responseGroup: 'small', max_results: '12' })
-    const response = await fetch(searchEndpoint + encodeURIComponent(term) + '?' + params, { signal: request.signal })
+    const response = await fetch(searchEndpoint + encodeURIComponent(term) + '?' + params, { signal })
     if (!response.ok) throw new Error('Search response: ' + response.status)
     const data = await response.json()
-    if (activeRequest !== request) return
     if (!Array.isArray(data.list) && data.results !== 0) throw new Error('Unexpected search response')
     const unique = new Map()
     for (const anime of data.list || []) {
@@ -148,12 +180,21 @@ async function search(term = keyword.value) {
     }
     const matches = Array.from(unique.values())
     cache.set(term, matches)
-    showResults(matches)
-  } catch {
-    if (activeRequest === request) status.value = 'error'
-  } finally {
-    if (activeRequest === request) activeRequest = undefined
-  }
+    return matches
+  })
+}
+
+function showPopular() {
+  submittedQuery.value = ''
+  popularView.value = true
+  return loadResults(async signal => (await fetchYearPopularAnime(signal)).map(formatResult))
+}
+
+function showSuggestions() {
+  cancelRequest()
+  submittedQuery.value = ''
+  popularView.value = false
+  showResults(suggestions)
 }
 
 function clearSearch() {
@@ -163,21 +204,23 @@ function clearSearch() {
 
 watch(keyword, value => {
   if (value || !submittedQuery.value) return
-  activeRequest?.abort()
-  activeRequest = undefined
-  submittedQuery.value = ''
-  showResults(suggestions)
+  showSuggestions()
 })
 
 function dismiss() {
-  activeRequest?.abort()
-  activeRequest = undefined
+  cancelRequest()
   dialog.value?.close()
   emit('closesearchbox')
 }
 
-function addAnime(anime) {
-  store.AddNewAnime(anime.coverUrl)
+function toggleSelection(anime) {
+  if (selected.has(anime.id)) selected.delete(anime.id)
+  else selected.set(anime.id, anime)
+}
+
+function confirmSelection() {
+  if (!selected.size) return
+  for (const anime of selected.values()) store.AddNewAnime(anime.coverUrl)
   dismiss()
 }
 
@@ -187,8 +230,7 @@ onMounted(() => {
 })
 onDeactivated(dismiss)
 onBeforeUnmount(() => {
-  activeRequest?.abort()
-  activeRequest = undefined
+  cancelRequest()
   dialog.value?.close()
 })
 </script>
@@ -323,7 +365,8 @@ onBeforeUnmount(() => {
 }
 
 .submit-button,
-.retry-button {
+.retry-button,
+.view-button {
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid transparent;
@@ -333,6 +376,25 @@ onBeforeUnmount(() => {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.search-header > .view-button {
+  margin-top: 8px;
+}
+
+.view-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-color: var(--ranking-line);
+  background: #fff;
+  color: var(--ranking-ink);
+}
+
+.view-button:hover,
+.view-button[aria-pressed="true"] {
+  border-color: var(--ranking-accent);
+  background: #e6f2f5;
+  color: var(--ranking-accent-hover);
 }
 
 .submit-button:hover:not(:disabled),
@@ -418,6 +480,11 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 15px rgb(25 38 56 / 14%);
 }
 
+.poster-card[aria-pressed="true"] {
+  border-color: var(--ranking-accent);
+  box-shadow: 0 0 0 1px var(--ranking-accent);
+}
+
 .poster-art {
   position: relative;
   display: grid;
@@ -453,6 +520,28 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 
+.poster-card[aria-pressed="true"] .poster-add {
+  background: var(--ranking-accent-hover);
+}
+
+.selection-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 22px;
+  border-top: 1px solid var(--ranking-line);
+  background: #fff;
+  font-size: 14px;
+}
+
+.selection-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
 .poster-caption {
   display: grid;
   align-content: start;
@@ -483,6 +572,10 @@ onBeforeUnmount(() => {
 
   .search-content {
     padding: 12px 12px 15px;
+  }
+
+  .selection-bar {
+    padding: 8px 12px;
   }
 
   .result-grid {

@@ -1,9 +1,11 @@
+import { fetchYearPopularAnime } from './popularAnime.js';
+
 const htmlEl = document.documentElement;
 
 const Caches = {};
-const get = async (url) => {
+const get = async (url, signal) => {
     if (Caches[url]) return Caches[url];
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
     if (!response.ok) throw new Error(`Search failed: ${response.status}`);
     const data = await response.json();
     Caches[url] = data;
@@ -37,7 +39,6 @@ export default class AnimeGrid {
         this.key = key;
         this.types = types;
         this.bangumis = [];
-        this.searchRequest = 0;
 
         this.title = title;
 
@@ -57,12 +58,13 @@ export default class AnimeGrid {
         this.formEl = el.querySelector('form');
         this.searchInputEl = this.formEl[0];
         this.animeListEl = el.querySelector('.anime-list');
+        this.popularButtonEl = el.querySelector('[action="showYearPopular"]');
+        this.searchStatusEl = el.querySelector('.grid-search-status');
 
 
         this.animeListEl.onclick = e=>{
-            const id = +e.target.getAttribute('data-id');
-            if(this.currentBangumiIndex === null) return;
-            this.setCurrentBangumi(id);
+            const item = e.target.closest('.anime-item');
+            if (item) this.setCurrentBangumi(Number(item.dataset.id));
         };
         this.formEl.onsubmit = async e=>{
             if(e) e.preventDefault();
@@ -249,6 +251,8 @@ export default class AnimeGrid {
         <form>
             <input type="text" placeholder="输入关键词、回车查找动画">
         </form>
+        <button class="grid-popular-button ui-btn" type="button" action="showYearPopular" aria-pressed="false">本年热门</button>
+        <p class="grid-search-status" role="status" hidden></p>
         <div class="anime-list"></div>
         <div class="foot">
             <a class="close ui-btn" action="searchFromBangumi">在番组计划搜索</a>
@@ -309,7 +313,8 @@ export default class AnimeGrid {
         this.searchFromAPI();
     }
     closeSearchBox(){
-        this.searchRequest++;
+        this.searchRequest?.abort();
+        this.searchRequest = undefined;
         this.currentBangumiIndex = null;
         htmlEl.removeAttribute('data-no-scroll');
         this.searchBoxEl.setAttribute('data-show',false);
@@ -346,14 +351,44 @@ export default class AnimeGrid {
         return this.search('animes', keyword);
     }
 
-    async search(endpoint, keyword){
-        const request = ++this.searchRequest;
+    search(endpoint, keyword){
         const query = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
+        return this.loadSearchResults(signal => get(`${APIURL}${endpoint}${query}`, signal), false);
+    }
+
+    showYearPopular(){
+        if (this.popularButtonEl.getAttribute('aria-pressed') === 'true') {
+            return this.searchFromAPI(this.searchInputEl.value.trim());
+        }
+        return this.loadSearchResults(fetchYearPopularAnime, true);
+    }
+
+    setSearchStatus(message){
+        this.searchStatusEl.textContent = message;
+        this.searchStatusEl.hidden = !message;
+    }
+
+    async loadSearchResults(load, popular){
+        this.searchRequest?.abort();
+        const request = new AbortController();
+        this.searchRequest = request;
+        this.popularButtonEl.setAttribute('aria-pressed', popular);
+        this.resetAnimeList([]);
+        this.setSearchStatus(popular ? '正在加载本年热门动画…' : '');
         try {
-            const animes = await get(`${APIURL}${endpoint}${query}`);
-            if (request === this.searchRequest) this.resetAnimeList(animes);
+            const animes = await load(request.signal);
+            if (this.searchRequest !== request) return;
+            this.resetAnimeList(animes);
+            if (popular) {
+                const message = animes.length ? `本年热门 · ${animes.length} 部` : '暂时没有本年热门动画。';
+                this.setSearchStatus(message);
+            }
         } catch {
-            if (request === this.searchRequest) this.animeListEl.textContent = '搜索失败，请重试。';
+            if (this.searchRequest !== request) return;
+            this.popularButtonEl.setAttribute('aria-pressed', 'false');
+            this.setSearchStatus('加载失败，请重试。');
+        } finally {
+            if (this.searchRequest === request) this.searchRequest = undefined;
         }
     }
 
@@ -366,12 +401,14 @@ export default class AnimeGrid {
             cover.crossOrigin = 'anonymous';
             cover.src = getCoverURLById(anime.id);
             cover.alt = '';
+            cover.loading = 'lazy';
             const title = document.createElement('h3');
-            title.textContent = anime.title;
+            title.textContent = anime.name_cn || anime.name || anime.title;
             item.append(cover, title);
             return item;
         });
         this.animeListEl.replaceChildren(...items);
+        this.animeListEl.scrollTop = 0;
     }
 
     drawBangumis(){
