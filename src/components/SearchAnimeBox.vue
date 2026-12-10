@@ -32,7 +32,7 @@
           <div class="results-heading">
             <h3>{{ listTitle }}</h3>
             <span v-if="(browseFilter || submittedQuery) && status === 'ready' && results.length" role="status">
-              共 {{ results.length }} 部
+              {{ browseFilter?.sortLabel ? `${browseFilter.sortLabel} · ` : '' }}共 {{ results.length }} 部
             </span>
           </div>
 

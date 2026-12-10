@@ -402,7 +402,9 @@ export default class AnimeGrid {
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
             if (filter) {
-                const message = animes.length ? `${filter.title} · ${animes.length} 部` : '这个分类暂时没有动画。';
+                const message = animes.length
+                    ? [filter.title, filter.sortLabel, `${animes.length} 部`].filter(Boolean).join(' · ')
+                    : '这个分类暂时没有动画。';
                 this.setSearchStatus(message);
             }
         } catch {

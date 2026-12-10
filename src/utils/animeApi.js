@@ -10,6 +10,14 @@ const popularPageSize = 20
 const browseYear = 2026
 const browsePageSize = 50
 const movieCategory = 3
+const collectionSortLabel = '收藏人数降序'
+const seasonalPlatforms = new Set(['TV', 'WEB'])
+const promotionalTags = new Set(['MV', 'PV', 'CM', '预告片', '宣传片', '样片'])
+const shortFilmTags = new Set(['短片', '动画短片'])
+const runtimeFields = new Set(['片长', '时长', '片長', '時長', '上映時間'])
+const distributionFields = new Set(['发行', '发行方', '发行公司', '配给', '配給'])
+const shortFilmMinutes = 40
+const theatricalDatePattern = new RegExp(`${browseYear}(?:年\\s*\\d{1,2}月\\s*\\d{1,2}[日号號]|[-/.]\\d{1,2}[-/.]\\d{1,2})`)
 
 export const animeBrowseFilters = [
   { id: 'popular', label: '本年热门', title: '本年热门动画', load: fetchYearPopularAnime },
@@ -17,9 +25,10 @@ export const animeBrowseFilters = [
     id: `q${quarter}`,
     label: `${browseYear}Q${quarter}`,
     title: `${browseYear}Q${quarter} 动画`,
+    sortLabel: collectionSortLabel,
     load: () => fetchQuarterAnime(quarter),
   })),
-  { id: 'movies', label: '剧场版', title: `${browseYear} 年剧场版`, load: fetchYearMovies },
+  { id: 'movies', label: '剧场版', title: `${browseYear} 年剧场版`, sortLabel: collectionSortLabel, load: fetchYearMovies },
 ]
 
 function imageUrl(id, size) {
@@ -112,17 +121,72 @@ async function browseAnime(filters) {
   }
 }
 
+function hasTag(anime, tags) {
+  return anime.meta_tags?.some(tag => tags.has(tag.toUpperCase())) ||
+    anime.tags?.some(({ name }) => tags.has(name.toUpperCase()))
+}
+
+function hasBrowseDate(anime) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(anime.date) && anime.date.startsWith(`${browseYear}-`)
+}
+
+function runtimeMinutes(anime) {
+  const value = anime.infobox?.find(({ key }) => runtimeFields.has(key))?.value
+  if (typeof value !== 'string') return undefined
+  const runtime = value.normalize('NFKC')
+  const hours = runtime.match(/(\d+(?:\.\d+)?)\s*(?:小时|小時|時間|h(?:ours?|rs?)?(?![a-z]))/i)
+  const minutes = runtime.match(/(\d+(?:\.\d+)?)\s*(?:分|m(?:in(?:utes?)?)?(?![a-z]))/i)
+  const seconds = runtime.match(/(\d+(?:\.\d+)?)\s*(?:秒|s(?:ec(?:onds?)?)?(?![a-z]))/i)
+  if (!hours && !minutes && !seconds) return undefined
+  return Number(hours?.[1] ?? 0) * 60 + Number(minutes?.[1] ?? 0) + Number(seconds?.[1] ?? 0) / 60
+}
+
+function isSeasonalAnime(anime, months) {
+  if (!seasonalPlatforms.has(anime.platform) || !hasBrowseDate(anime) || hasTag(anime, promotionalTags)) return false
+  if (!months.includes(Number(anime.date.slice(5, 7)))) return false
+  if (anime.eps > 1 || !hasTag(anime, shortFilmTags)) return true
+  return runtimeMinutes(anime) > shortFilmMinutes
+}
+
+function hasTheatricalDate(anime) {
+  const release = anime.infobox?.find(({ key }) => key === '上映年度')?.value
+  if (!release) return true
+  const dates = Array.isArray(release) ? release.map(item => item.v) : [release]
+  // Bangumi can return January 1 as the API date for an entry whose wiki only lists a year.
+  return dates.some(date => theatricalDatePattern.test(date))
+}
+
+function isTheatricalMovie(anime) {
+  if (anime.platform !== '剧场版' || !hasBrowseDate(anime) || !hasTheatricalDate(anime) || hasTag(anime, promotionalTags)) return false
+  const runtime = runtimeMinutes(anime)
+  if (runtime !== undefined) return runtime > shortFilmMinutes
+  const hasDistributor = anime.infobox?.some(({ key, value }) => distributionFields.has(key) && value?.length)
+  return hasDistributor || !hasTag(anime, shortFilmTags)
+}
+
+function collectionCount(anime) {
+  if (Number.isFinite(anime.collection_total)) return anime.collection_total
+  return Object.values(anime.collection ?? {}).reduce((sum, count) => sum + count, 0)
+}
+
+function byCollection(items) {
+  return items.map(anime => ({ anime, count: collectionCount(anime) }))
+    .sort((a, b) => b.count - a.count || a.anime.id - b.anime.id)
+    .map(({ anime }) => anime)
+}
+
 function fetchQuarterAnime(quarter) {
-  return cachedAnimeList(`bangumi:browse:${browseYear}:q${quarter}`, oneDay, async () => {
+  return cachedAnimeList(`bangumi:browse:v2:${browseYear}:q${quarter}`, oneDay, async () => {
     const months = [quarter * 3, quarter * 3 - 1, quarter * 3 - 2]
     const pages = await Promise.all(months.map(month => browseAnime({ month })))
-    return compactResults(pages.flat().filter(anime => anime.platform !== '剧场版'))
+    return compactResults(byCollection(pages.flat().filter(anime => isSeasonalAnime(anime, months))))
   })
 }
 
 function fetchYearMovies() {
-  return cachedAnimeList(`bangumi:browse:${browseYear}:movies`, oneDay, async () => {
-    return compactResults(await browseAnime({ cat: movieCategory }))
+  return cachedAnimeList(`bangumi:browse:v2:${browseYear}:movies`, oneDay, async () => {
+    const items = await browseAnime({ cat: movieCategory })
+    return compactResults(byCollection(items.filter(isTheatricalMovie)))
   })
 }
 
