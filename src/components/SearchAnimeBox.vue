@@ -1,278 +1,507 @@
 <template>
-    <Teleport to="body">
-    <div class="search-anime-box ui-shadow">
-        <div class="content-box">
-            <div class="box-header">
-                <div>
-                    <p>Bangumi Search</p>
-                    <h2>添加动画</h2>
-                </div>
-                <button class="close-icon" @click="closeSearchBox" aria-label="关闭">×</button>
+  <Teleport to="body">
+    <dialog ref="dialog" class="search-dialog" aria-labelledby="anime-search-title"
+      @cancel.prevent="dismiss" @click.self="dismiss">
+      <div class="search-shell">
+        <header class="search-header">
+          <div class="heading-row">
+            <div>
+              <h2 id="anime-search-title">添加动画</h2>
+              <p>点选海报，将动画加入待排序区。</p>
             </div>
+            <button class="icon-button" type="button" aria-label="关闭" @click="dismiss">×</button>
+          </div>
 
-            <form @submit.prevent="searchFromBangumi">
-                <input v-model="message" placeholder="输入关键词，按回车搜索动画">
-            </form>
-
-            <div class="loading" v-if="loading">正在搜索...</div>
-
-            <div class="anime-list" v-if="imageurls.length">
-                <template v-for="(item, index) in imageurls" :key="index">
-                    <button class="anime-item" :data-id="item.id" @click="selectanime(item.url)">
-                        <img :src="item.url" crossOrigin="Anonymous" :alt="item.title">
-                        <span>{{ item.title || '未命名动画' }}</span>
-                    </button>
-                </template>
+          <form class="search-form" role="search" @submit.prevent="search()">
+            <div class="search-field">
+              <input ref="searchInput" v-model="query" type="search" aria-label="动画名称"
+                placeholder="输入动画名称" enterkeyhint="search" autocomplete="off">
+              <button v-if="query" class="clear-button" type="button" aria-label="清空关键词"
+                @click="clearSearch">×</button>
             </div>
+            <button class="submit-button" type="submit" :disabled="!keyword || searchingCurrentKeyword">搜索</button>
+          </form>
+        </header>
 
-            <div class="empty-state" v-else-if="!loading">
-                没有找到结果，换个关键词试试。
-            </div>
+        <div ref="resultsPane" class="search-content">
+          <div class="results-heading">
+            <h3>{{ submittedQuery ? '「' + submittedQuery + '」的搜索结果' : '2026 热门动画' }}</h3>
+            <span v-if="submittedQuery && status === 'ready' && results.length" role="status">共 {{ results.length }} 部</span>
+          </div>
+
+          <div v-if="status !== 'ready' || !results.length" class="search-state">
+            <p role="status">{{ stateMessage }}</p>
+            <button v-if="status === 'error'" class="retry-button" type="button"
+              @click="search(submittedQuery)">重试</button>
+          </div>
+          <div v-else class="result-grid" :class="{ 'popular-grid': !submittedQuery }">
+            <button v-for="anime in results" :key="anime.id" class="poster-card" type="button"
+              :aria-label="'添加 ' + anime.title + (anime.year ? '（' + anime.year + '）' : '')"
+              :title="anime.title" @click="addAnime(anime)">
+              <span class="poster-art">
+                <img v-if="(posterErrors.get(anime.id) || 0) < 2"
+                  :src="posterErrors.get(anime.id) ? anime.coverUrl : anime.previewUrl"
+                  alt="" loading="lazy" decoding="async" @error="recordPosterError(anime.id)">
+                <span v-else class="poster-placeholder">暂无海报</span>
+                <span class="poster-add" aria-hidden="true">+</span>
+              </span>
+              <span class="poster-caption">
+                <span class="poster-title">{{ anime.title }}</span>
+                <span v-if="anime.year" class="poster-year">{{ anime.year }}</span>
+              </span>
+            </button>
+          </div>
         </div>
-    </div>
-    </Teleport>
+      </div>
+    </dialog>
+  </Teleport>
 </template>
 
-<script>
+<script setup>
+import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
 
-const APIURL = `https://api.bgm.tv/search/subject/`
-const CORSurl = `https://proxyz-tau.vercel.app/api/proxy-image?url=`;
-const ImageURL = `https://api.bgm.tv/v0/subjects/`;
+const emit = defineEmits(['closesearchbox'])
+const searchEndpoint = 'https://api.bgm.tv/search/subject/'
+const coverEndpoint = 'https://api.bgm.tv/v0/subjects/'
+const coverProxy = 'https://proxyz-tau.vercel.app/api/proxy-image?url='
+// 参考番组计划 2026 年已播动画的在看与看过人数。
+const suggestions = [
+  { id: 604826, name_cn: '超辉夜姬！' },
+  { id: 515759, name_cn: '葬送的芙莉莲 第二季' },
+  { id: 622206, name_cn: '尼古喵喵' },
+  { id: 501963, name_cn: '无职转生 第三季 ～到了异世界就拿出真本事～' },
+  { id: 443831, name_cn: 'Fate/strange Fake' },
+  { id: 554779, name_cn: '学生会也有洞！' },
+  { id: 525565, name_cn: '相反的你和我' },
+  { id: 543360, name_cn: '上伊那牡丹，酒醉身姿似百合花般' },
+  { id: 472741, name_cn: '咒术回战 死灭回游 前篇' },
+].map(formatResult)
 
-export default {
-    data() {
-        return {
-            store,
-            message: '',
-            Caches: [],
-            imageurls: [],
-            loading: false,
-        }
-    },
-    mounted() {
-        this.Caches = [
-            { id: 464376, name_cn: "败犬女主太多了！" },
-            { id: 389156, name_cn: "地。关于地球的运动" },
-            { id: 431767, name_cn: "GIRLS BAND CRY" },
-            { id: 395378, name_cn: "迷宫饭" },
-            { id: 372010, name_cn: "狼与香辛料 行商邂逅贤狼" },
-            { id: 404809, name_cn: "末日列车去哪里？" },
-            { id: 429644, name_cn: "名侦探柯南：百万美元的五棱星" },
-            { id: 448478, name_cn: "失忆投捕" }
-        ]
-        this.resetAnimeList(this.Caches)
-    },
-    methods: {
-        async get(url) {
-            if (this.Caches[url]) return this.Caches[url];
-            document.documentElement.setAttribute('data-no-touch', true);
-            try {
-                const response = await fetch(url);
-                if (!response.ok) {
-                    console.error('fetch error', response.status, response.statusText);
-                    return null;
-                }
-                const data = await response.json();
-                this.Caches[url] = data;
-                return data;
-            } catch (err) {
-                console.error('network error:', err);
-                return null;
-            } finally {
-                document.documentElement.setAttribute('data-no-touch', false);
-            }
-        },
+const dialog = ref(null)
+const searchInput = ref(null)
+const resultsPane = ref(null)
+const query = ref('')
+const submittedQuery = ref('')
+const results = ref(suggestions)
+const status = ref('ready')
+const posterErrors = reactive(new Map())
+const cache = new Map()
+let activeRequest
 
-        async searchFromBangumiByKeyword(keyword) {
-            let url = `${APIURL}`;
-            if (keyword) url = url + `${encodeURIComponent(keyword)}?type=2&responseGroup=small&max_results=8`;
-            this.loading = true;
-            const animes = await this.get(url);
-            this.loading = false;
-            if (!animes || !animes.list) {
-                this.resetAnimeList([]);
-                return;
-            }
-            this.resetAnimeList(animes.list);
-        },
+const keyword = computed(() => query.value.trim())
+const searchingCurrentKeyword = computed(() => status.value === 'loading' && submittedQuery.value === keyword.value)
+const stateMessage = computed(() => {
+  if (status.value === 'loading') return '正在搜索动画…'
+  if (status.value === 'error') return '暂时无法连接番组计划。'
+  return '没有找到动画，试试其他片名。'
+})
 
-        searchFromBangumi() {
-            const keyword = this.message.trim();
-            this.searchFromBangumiByKeyword(keyword);
-        },
-
-        resetAnimeList(animes) {
-            this.imageurls = animes.map(anime => {
-                const raw = `${ImageURL}${anime.id}/image?type=common`;
-                const url = `${CORSurl}${encodeURIComponent(raw)}`;
-
-                return {
-                    id: anime.id,
-                    url: url,
-                    title: anime.name_cn || anime.name || '未命名动画'
-                };
-            })
-        },
-
-        selectanime(animeurl) {
-            store.AddNewAnime(animeurl)
-            this.$emit('closesearchbox');
-        },
-
-        closeSearchBox() {
-            this.$emit('closesearchbox');
-        }
-    }
+function formatResult(anime) {
+  const image = coverEndpoint + anime.id + '/image?type='
+  return {
+    id: anime.id,
+    title: anime.name_cn?.trim() || anime.name?.trim() || '未命名动画',
+    year: /^[0-9]{4}/.exec(anime.air_date || '')?.[0],
+    previewUrl: image + 'medium',
+    coverUrl: coverProxy + encodeURIComponent(image + 'common'),
+  }
 }
+
+function recordPosterError(id) {
+  posterErrors.set(id, (posterErrors.get(id) || 0) + 1)
+}
+
+function showResults(items) {
+  posterErrors.clear()
+  results.value = items
+  status.value = 'ready'
+  if (resultsPane.value) resultsPane.value.scrollTop = 0
+}
+
+async function search(term = keyword.value) {
+  if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
+  activeRequest?.abort()
+  activeRequest = undefined
+  submittedQuery.value = term
+
+  const cached = cache.get(term)
+  if (cached) {
+    showResults(cached)
+    return
+  }
+
+  const request = new AbortController()
+  activeRequest = request
+  status.value = 'loading'
+  if (resultsPane.value) resultsPane.value.scrollTop = 0
+  try {
+    const params = new URLSearchParams({ type: '2', responseGroup: 'small', max_results: '12' })
+    const response = await fetch(searchEndpoint + encodeURIComponent(term) + '?' + params, { signal: request.signal })
+    if (!response.ok) throw new Error('Search response: ' + response.status)
+    const data = await response.json()
+    if (activeRequest !== request) return
+    if (!Array.isArray(data.list) && data.results !== 0) throw new Error('Unexpected search response')
+    const unique = new Map()
+    for (const anime of data.list || []) {
+      if (anime?.id && !unique.has(anime.id)) unique.set(anime.id, formatResult(anime))
+    }
+    const matches = Array.from(unique.values())
+    cache.set(term, matches)
+    showResults(matches)
+  } catch {
+    if (activeRequest === request) status.value = 'error'
+  } finally {
+    if (activeRequest === request) activeRequest = undefined
+  }
+}
+
+function clearSearch() {
+  query.value = ''
+  searchInput.value?.focus()
+}
+
+watch(keyword, value => {
+  if (value || !submittedQuery.value) return
+  activeRequest?.abort()
+  activeRequest = undefined
+  submittedQuery.value = ''
+  showResults(suggestions)
+})
+
+function dismiss() {
+  activeRequest?.abort()
+  activeRequest = undefined
+  dialog.value?.close()
+  emit('closesearchbox')
+}
+
+function addAnime(anime) {
+  store.AddNewAnime(anime.coverUrl)
+  dismiss()
+}
+
+onMounted(() => {
+  dialog.value.showModal()
+  if (!window.matchMedia('(pointer: coarse)').matches) searchInput.value?.focus()
+})
+onDeactivated(dismiss)
+onBeforeUnmount(() => {
+  activeRequest?.abort()
+  activeRequest = undefined
+  dialog.value?.close()
+})
 </script>
 
 <style scoped>
-.ui-shadow {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    overflow: hidden;
-    background: rgba(15, 23, 42, 0.62);
-    backdrop-filter: blur(8px);
-    z-index: 9999;
+:global(html:has(.search-dialog[open])) {
+  overflow: hidden;
 }
 
-.content-box {
-    width: min(680px, 100%);
-    max-height: calc(100dvh - 32px);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    margin: 0;
-    padding: 18px;
-    border-radius: 14px;
-    background: #ffffff;
-    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
+.search-dialog {
+  width: min(790px, calc(100% - 32px));
+  max-width: none;
+  max-height: min(760px, calc(100dvh - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ranking-line);
+  border-radius: var(--ranking-radius);
+  background: var(--ranking-panel);
+  color: var(--ranking-ink);
+  box-shadow: 0 24px 70px rgb(10 16 28 / 40%);
 }
 
-.box-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
+.search-dialog::backdrop {
+  background: rgb(10 16 28 / 72%);
+  backdrop-filter: blur(5px);
 }
 
-.box-header p {
-    margin: 0 0 4px;
-    color: #2b7286;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0;
-    text-transform: uppercase;
+.search-dialog[open],
+.search-shell {
+  display: flex;
+  flex-direction: column;
 }
 
-.box-header h2 {
-    margin: 0;
-    color: #1f2937;
-    font-size: 22px;
-    font-weight: 800;
+.search-shell {
+  min-width: 0;
+  min-height: 0;
 }
 
-.close-icon {
-    width: 34px;
-    height: 34px;
-    border: 1px solid rgba(31, 41, 55, 0.08);
-    border-radius: 8px;
-    background: #f8fafc;
-    color: #475467;
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
+.search-header {
+  flex: none;
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--ranking-line);
+  background: #fff;
 }
 
-form {
-    margin-bottom: 14px;
+.heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
-form input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 13px 14px;
-    border: 1px solid rgba(31, 41, 55, 0.14);
-    border-radius: 10px;
-    background: #f8fafc;
-    color: #1f2937;
-    font: inherit;
-    font-size: 16px;
-    outline: none;
+.heading-row h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
-form input:focus {
-    border-color: rgba(35, 111, 134, 0.42);
-    box-shadow: 0 0 0 4px rgba(35, 111, 134, 0.10);
+.heading-row p {
+  margin: 4px 0 0;
+  color: #53647b;
+  font-size: 13px;
 }
 
-.anime-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 12px;
-    overflow: auto;
-    padding-right: 4px;
+.icon-button,
+.clear-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #425268;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.anime-item {
-    display: grid;
+.icon-button {
+  background: #eef2f6;
+}
+
+.icon-button:hover,
+.clear-button:hover {
+  background: #e3edf3;
+}
+
+.search-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding-right: 4px;
+  border: 1px solid var(--ranking-line);
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+
+.search-field:focus-within {
+  border-color: var(--ranking-accent);
+  box-shadow: 0 0 0 3px rgb(35 111 134 / 12%);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ranking-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.submit-button,
+.retry-button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--ranking-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.submit-button:hover:not(:disabled),
+.retry-button:hover {
+  background: var(--ranking-accent-hover);
+}
+
+.submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.search-content {
+  min-height: 0;
+  padding: 14px 22px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.results-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.results-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.results-heading span,
+.poster-year {
+  color: #53647b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.search-state {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  min-height: 140px;
+  padding: 20px;
+  border: 1px dashed var(--ranking-line);
+  border-radius: 12px;
+  background: #fff;
+  color: #53647b;
+  text-align: center;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.popular-grid > :nth-child(n + 9) {
+  display: none;
+}
+
+.poster-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ranking-line);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ranking-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.poster-card:hover {
+  border-color: var(--ranking-accent);
+  box-shadow: 0 6px 15px rgb(25 38 56 / 14%);
+}
+
+.poster-art {
+  position: relative;
+  display: grid;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #e7edf3;
+}
+
+.poster-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster-placeholder {
+  place-self: center;
+  color: #53647b;
+  font-size: 12px;
+}
+
+.poster-add {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgb(12 25 37 / 86%);
+  color: #fff;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.poster-caption {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 8px 9px 9px;
+}
+
+.poster-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 600px) {
+  .search-dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .search-header {
+    padding: 14px 12px 12px;
+  }
+
+  .search-content {
+    padding: 12px 12px 15px;
+  }
+
+  .result-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    padding: 8px;
-    border: 1px solid rgba(31, 41, 55, 0.08);
-    border-radius: 10px;
-    background: #ffffff;
-    color: #1f2937;
-    text-align: left;
-    cursor: pointer;
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+
+  .popular-grid > :nth-child(n + 9) {
+    display: grid;
+  }
+
+  .poster-caption {
+    padding: 6px 7px 8px;
+  }
 }
 
-.anime-item:hover {
-    transform: translateY(-3px);
-    border-color: rgba(35, 111, 134, 0.28);
-    box-shadow: 0 14px 28px rgba(31, 41, 55, 0.12);
-}
-
-.anime-item img {
-    width: 100%;
-    aspect-ratio: 3 / 4;
-    object-fit: cover;
-    display: block;
-    border-radius: 7px;
-    background: #e5e7eb;
-}
-
-.anime-item span {
-    min-height: 40px;
-    color: #344054;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.35;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-}
-
-.loading,
-.empty-state {
-    padding: 28px;
-    border: 1px dashed rgba(31, 41, 55, 0.14);
-    border-radius: 10px;
-    background: #f8fafc;
-    color: #667085;
-    text-align: center;
-}
-
-@media (max-width: 460px) {
-    .anime-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+@media (max-width: 350px) {
+  .result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>
