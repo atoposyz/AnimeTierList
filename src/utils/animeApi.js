@@ -1,7 +1,6 @@
 import { cachedAnimeList } from './animeRequestCache.js'
 
 const bangumi = 'https://api.bgm.tv'
-const gridApi = 'https://lab.magiconch.com/api/bangumi/'
 const coverProxy = 'https://proxyz-tau.vercel.app/api/proxy-image'
 const sixHours = 6 * 60 * 60 * 1000
 const oneDay = 4 * sixHours
@@ -106,18 +105,9 @@ export function searchBangumiAnime(keyword) {
   return cachedAnimeList(`bangumi:keyword:${term}`, oneDay, async () => {
     const params = new URLSearchParams({ type: '2', responseGroup: 'small', max_results: '12' })
     const result = await requestJson(`${bangumi}/search/subject/${encodeURIComponent(term)}?${params}`)
-    if (!Array.isArray(result.list) && result.results !== 0) throw new Error('Unexpected search response')
-    return compactResults(result.list || [])
-  })
-}
-
-export function searchGridAnime(endpoint, keyword = '') {
-  const term = keyword.trim()
-  const query = term ? `?keyword=${encodeURIComponent(term)}` : ''
-  return cachedAnimeList(`grid:${endpoint}:${term}`, oneDay, async () => {
-    const result = await requestJson(gridApi + endpoint + query)
-    if (!Array.isArray(result)) throw new Error('Unexpected grid search response')
-    return compactResults(result)
+    if (result.results === 0 || result.code === 404) return []
+    if (!Array.isArray(result.list)) throw new Error('Unexpected search response')
+    return compactResults(result.list)
   })
 }
 

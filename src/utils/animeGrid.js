@@ -1,4 +1,4 @@
-import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchAnimeTitle, searchGridAnime } from './animeApi.js';
+import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchAnimeTitle, searchBangumiAnime } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
 
 const htmlEl = document.documentElement;
@@ -60,10 +60,11 @@ export default class AnimeGrid {
         this.currentBangumiIndex = null;
         this.searchBoxEl = el.querySelector('.search-bangumis-box');
         this.formEl = el.querySelector('form');
-        this.searchInputEl = this.formEl[0];
+        this.searchInputEl = this.formEl.querySelector('input');
         this.animeListEl = el.querySelector('.anime-list');
         this.browseButtons = el.querySelectorAll('[data-anime-browse]');
         this.searchStatusEl = el.querySelector('.grid-search-status');
+        this.searchRetryEl = el.querySelector('.grid-search-retry');
         this.posterTitleEl = el.querySelector('.grid-poster-title');
 
 
@@ -74,13 +75,13 @@ export default class AnimeGrid {
             gridTitles.set(id, item.title);
             this.setCurrentBangumi(id);
         };
-        this.formEl.onsubmit = async e=>{
-            if(e) e.preventDefault();
-        
-            const keyword = this.searchInputEl.value.trim();
-        
-            this.searchFromAPI(keyword);
-        }
+        this.formEl.onsubmit = event => {
+            event.preventDefault();
+            this.searchByTitle();
+        };
+        this.searchInputEl.oninput = () => {
+            if (!this.searchInputEl.value.trim() && this.submittedKeyword) this.showSuggestions();
+        };
 
         const canvas = el.querySelector('canvas');
         const ctx = canvas.getContext('2d');
@@ -262,16 +263,17 @@ export default class AnimeGrid {
 </div>
 <div class="search-bangumis-box ui-shadow" data-show="false">
     <div class="content-box">
-        <form>
-            <input type="text" placeholder="输入关键词、回车查找动画">
+        <form role="search">
+            <input type="search" aria-label="动画名称" placeholder="输入动画名称" enterkeyhint="search" autocomplete="off">
+            <button class="ui-btn" type="submit">搜索</button>
         </form>
         <div class="grid-browse-filters" role="group" aria-label="浏览动画">
             ${animeBrowseFilters.map(filter => `<button class="ui-btn" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
         </div>
         <p class="grid-search-status" role="status" hidden></p>
+        <button class="ui-btn grid-search-retry" type="button" hidden>重试</button>
         <div class="anime-list"></div>
         <div class="foot">
-            <a class="close ui-btn" action="searchFromBangumi">在番组计划搜索</a>
             <a class="close ui-btn" action="setInputText">没找到，就用搜索框里的文字了</a>
             <a class="close ui-btn" action="setNull">重设为空</a>
             <a class="close ui-btn current" action="closeSearchBox">关闭选框</a>
@@ -335,10 +337,11 @@ export default class AnimeGrid {
         if(!/^\d+$/.test(value)){
             this.searchInputEl.value = value;
         }
-        this.searchFromAPI();
+        this.showSuggestions();
     }
     closeSearchBox(){
         this.searchRequest = undefined;
+        this.searchRetryEl.onclick = null;
         this.currentBangumiIndex = null;
         htmlEl.removeAttribute('data-no-scroll');
         this.searchBoxEl.setAttribute('data-show',false);
@@ -366,27 +369,31 @@ export default class AnimeGrid {
     }
 
 
-    searchFromBangumi(){
+    searchByTitle(){
         const keyword = this.searchInputEl.value.trim();
-        if (!keyword) return this.searchInputEl.focus();
-        return this.search('anime/onlines', keyword);
+        if (!keyword) return this.showSuggestions();
+        this.submittedKeyword = keyword;
+        return this.loadSearchResults(() => searchBangumiAnime(keyword));
     }
 
-    searchFromAPI(keyword){
-        if (keyword) return this.search('animes', keyword);
-        return this.loadSearchResults(() => gridSuggestions);
-    }
-
-    search(endpoint, keyword){
-        return this.loadSearchResults(() => searchGridAnime(endpoint, keyword));
+    showSuggestions(){
+        this.searchRequest = undefined;
+        this.submittedKeyword = '';
+        this.setBrowseFilter(null);
+        this.searchRetryEl.hidden = true;
+        this.searchRetryEl.onclick = null;
+        this.setSearchStatus('');
+        this.resetAnimeList(gridSuggestions);
     }
 
     showBrowse(id){
         if (this.browseFilter?.id === id) {
-            return this.searchFromAPI(this.searchInputEl.value.trim());
+            return this.showSuggestions();
         }
         const filter = animeBrowseFilters.find(item => item.id === id);
-        if (filter) return this.loadSearchResults(filter.load, filter);
+        if (!filter) return;
+        this.submittedKeyword = '';
+        return this.loadSearchResults(filter.load, filter);
     }
 
     setBrowseFilter(filter){
@@ -406,21 +413,21 @@ export default class AnimeGrid {
         this.searchRequest = request;
         this.setBrowseFilter(filter);
         this.resetAnimeList([]);
-        this.setSearchStatus(filter ? `正在加载${filter.title}…` : '');
+        this.searchRetryEl.hidden = true;
+        this.searchRetryEl.onclick = null;
+        this.setSearchStatus(filter ? `正在加载${filter.title}…` : '正在搜索动画…');
         try {
             const animes = await load();
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
-            if (filter) {
-                const message = animes.length
-                    ? [filter.title, filter.sortLabel, `${animes.length} 部`].filter(Boolean).join(' · ')
-                    : '这个分类暂时没有动画。';
-                this.setSearchStatus(message);
-            }
+            const emptyMessage = filter ? '这个分类暂时没有动画。' : '没有找到动画，试试其他片名。';
+            const count = `${animes.length} 部`;
+            this.setSearchStatus(animes.length ? [filter?.title, filter?.sortLabel, count].filter(Boolean).join(' · ') : emptyMessage);
         } catch {
             if (this.searchRequest !== request) return;
-            this.setBrowseFilter(null);
             this.setSearchStatus('加载失败，请重试。');
+            this.searchRetryEl.hidden = false;
+            this.searchRetryEl.onclick = () => this.loadSearchResults(load, filter);
         } finally {
             if (this.searchRequest === request) this.searchRequest = undefined;
         }

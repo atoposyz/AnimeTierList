@@ -112,7 +112,17 @@ html[data-no-scroll="true"] {
 }
 
 :where(.grid-workspace) .search-bangumis-box form {
+    display: flex;
+    gap: 8px;
     padding: 8px 8px 0
+}
+
+:where(.grid-workspace) .search-bangumis-box form input {
+    min-width: 0;
+}
+
+:where(.grid-workspace) .search-bangumis-box form button {
+    flex: none;
 }
 
 :where(.grid-workspace) .search-bangumis-box form input,
@@ -149,6 +159,14 @@ html[data-no-scroll="true"] {
     margin: 8px 10px 0;
     color: #53647b;
     font-size: 13px;
+}
+
+:where(.grid-workspace) .grid-search-retry {
+    margin: 8px 10px 0;
+}
+
+:where(.grid-workspace) .grid-search-retry[hidden] {
+    display: none;
 }
 
 :where(.grid-workspace) .grid-poster-title {
