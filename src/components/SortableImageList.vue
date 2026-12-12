@@ -1,10 +1,17 @@
 <template>
   <div class="sortable-image-list" :class="{ 'is-editing': editing }">
-    <ImageListZone ref="imageListZone" class="pool-list" :index="0" :selectable="editing"
-      :selected-posters="selectedPosters" @toggle-selection="$emit('toggle-selection', $event)"
-      @change-event="emit_change_event" />
-    <button v-if="!editing" class="add-image" @click="addImage" aria-label="添加动画">
-      <span>+</span>
+    <ImageListZone
+      ref="imageListZone"
+      class="pool-list"
+      :index="0"
+      :selectable="editing"
+      :selected-posters="selectedPosters"
+      @toggle-selection="$emit('toggle-selection', $event)"
+      @change-event="emit_change_event"
+    />
+    <button v-if="!editing" type="button" class="add-image" @click="addImage" aria-label="添加动画">
+      <span class="add-plus">+</span>
+      <span class="add-label">添加动画</span>
     </button>
   </div>
 </template>
@@ -23,7 +30,7 @@ export default {
   emits: ['change-event', 'opensearchbox', 'toggle-selection'],
   methods: {
     emit_change_event(data) {
-      this.$emit("change-event", data);
+      this.$emit('change-event', data);
     },
     addImage() {
       this.$emit('opensearchbox');
@@ -36,8 +43,8 @@ export default {
 .sortable-image-list {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) 104px;
-  gap: 8px;
-  min-height: 104px;
+  gap: 10px;
+  min-height: 128px;
 }
 
 .pool-list {
@@ -51,39 +58,47 @@ export default {
 
 .add-image {
   width: 104px;
-  min-height: 104px;
+  min-height: 128px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 2px dashed rgba(35, 111, 134, 0.28);
+  gap: 4px;
+  border: 2px dashed rgba(35, 111, 134, 0.3);
   border-radius: 10px;
   background: #f2fafb;
   color: #236f86;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
 }
 
-.add-image span {
-  font-size: 34px;
-  font-weight: 600;
+.add-plus {
+  font-size: 32px;
+  font-weight: 500;
   line-height: 1;
+}
+
+.add-label {
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .add-image:hover {
   transform: translateY(-2px);
+  border-color: var(--ranking-accent);
   background: #e3f4f6;
-  box-shadow: 0 12px 24px rgba(35, 111, 134, 0.13);
+  box-shadow: 0 10px 22px rgba(35, 111, 134, 0.14);
 }
 
 @media (max-width: 680px) {
   .sortable-image-list {
-    grid-template-columns: minmax(240px, 1fr) 88px;
-    min-width: 350px;
+    grid-template-columns: minmax(220px, 1fr) 82px;
+    min-height: 100px;
   }
 
   .add-image {
-    width: 88px;
-    min-height: 88px;
+    width: 82px;
+    min-height: 100px;
   }
 }
 </style>

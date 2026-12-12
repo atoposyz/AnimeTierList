@@ -1,13 +1,13 @@
 <template>
     <Teleport to="body">
-    <div class="row-setting-box ui-shadow">
-        <div class="content-box">
+    <div class="row-setting-box ui-shadow" @click.self="closeSearchBox">
+        <div class="content-box" role="dialog" aria-modal="true" aria-labelledby="row-setting-title">
             <div class="box-header">
                 <div>
                     <p>Row Settings</p>
-                    <h2>编辑分级行</h2>
+                    <h2 id="row-setting-title">编辑分级行</h2>
                 </div>
-                <button class="close-icon" @click="closeSearchBox" aria-label="关闭">×</button>
+                <button type="button" class="close-icon" @click="closeSearchBox" aria-label="关闭">×</button>
             </div>
 
             <label class="field">
@@ -18,17 +18,30 @@
             <div class="field">
                 <span>标签颜色</span>
                 <div class="color-picker">
-                    <button v-for="color in colors" :key="color" class="color-ball" :class="{ active: selectedColor === color }" :style="{ backgroundColor: color }" @click="changeColor(color)" :aria-label="`选择颜色 ${color}`"></button>
+                    <button
+                        v-for="color in colors"
+                        :key="color"
+                        type="button"
+                        class="color-ball"
+                        :class="{ active: selectedColor.toLowerCase() === color.toLowerCase() }"
+                        :style="{ backgroundColor: color }"
+                        @click="changeColor(color)"
+                        :aria-label="`选择颜色 ${color}`"
+                    ></button>
+                    <label class="custom-color-ball" title="自定义颜色">
+                        <input type="color" :value="selectedColor" @input="changeColor($event.target.value)" aria-label="自定义颜色">
+                        <span aria-hidden="true">+</span>
+                    </label>
                 </div>
             </div>
 
             <div class="button-grid">
-                <button @click="moveUp()">上移一行</button>
-                <button @click="moveDown()">下移一行</button>
-                <button @click="addAbove()">上方加一行</button>
-                <button @click="addBelow()">下方加一行</button>
-                <button class="danger" @click="deleteRow()">删除本行</button>
-                <button class="warning" @click="clearRow()">清空本行</button>
+                <button type="button" :disabled="index <= 1" @click="moveUp()">上移一行</button>
+                <button type="button" :disabled="index >= store.ranklist.length - 1" @click="moveDown()">下移一行</button>
+                <button type="button" @click="addAbove()">上方加一行</button>
+                <button type="button" @click="addBelow()">下方加一行</button>
+                <button type="button" class="warning" @click="clearRow()">清空本行（退回待排）</button>
+                <button type="button" class="danger" :disabled="store.ranklist.length <= 2" @click="deleteRow()">删除本行</button>
             </div>
         </div>
     </div>
@@ -36,14 +49,15 @@
 </template>
 
 <script>
-import { store } from '@/utils/store.js'
+import { store } from '@/utils/store.js';
 
 export default {
     props: ['index'],
+    emits: ['closesettingbox', 'reopensetting'],
     data() {
         return {
             store,
-            selectedColor: '#FF5733',
+            selectedColor: '#FF6B4A',
             inputText: '',
             colors: [
                 '#FF6B4A',
@@ -58,30 +72,35 @@ export default {
                 '#111827',
                 '#F8FAFC',
             ],
-        }
+        };
     },
     mounted() {
-        const idx = this.index;
-        if (typeof idx === 'number' && store.ranklist && store.ranklist[idx]) {
-            this.inputText = store.ranklist[idx].name || '';
-            this.selectedColor = store.ranklist[idx].color || this.selectedColor;
-        }
+        this.syncFromStore(this.index);
+        window.addEventListener('keydown', this.onKeydown);
+    },
+    beforeUnmount() {
+        window.removeEventListener('keydown', this.onKeydown);
     },
     watch: {
         index(newIdx) {
-            if (typeof newIdx === 'number' && store.ranklist && store.ranklist[newIdx]) {
-                this.inputText = store.ranklist[newIdx].name || '';
-                this.selectedColor = store.ranklist[newIdx].color || this.selectedColor;
+            this.syncFromStore(newIdx);
+        },
+    },
+    methods: {
+        syncFromStore(idx) {
+            if (typeof idx === 'number' && store.ranklist && store.ranklist[idx]) {
+                this.inputText = store.ranklist[idx].name || '';
+                this.selectedColor = store.ranklist[idx].color || this.selectedColor;
             } else {
                 this.inputText = '';
             }
-        }
-    },
-    methods: {
+        },
+        onKeydown(event) {
+            if (event.key === 'Escape') this.closeSearchBox();
+        },
         closeSearchBox() {
             this.$emit('closesettingbox');
         },
-
         changeColor(color) {
             const idx = this.index;
             if (typeof idx === 'number' && store.ranklist && store.ranklist[idx]) {
@@ -89,14 +108,12 @@ export default {
                 this.selectedColor = color;
             }
         },
-
         updateText() {
             const idx = this.index;
             if (typeof idx === 'number' && store.ranklist && store.ranklist[idx]) {
                 store.ranklist[idx].name = this.inputText;
             }
         },
-
         moveUp() {
             this.updateText();
             if (this.index > 1) {
@@ -129,8 +146,8 @@ export default {
             store.clearRow(this.index);
             this.closeSearchBox();
         },
-    }
-}
+    },
+};
 </script>
 
 <style scoped>
@@ -148,13 +165,13 @@ export default {
 }
 
 .content-box {
-    width: min(520px, 100%);
+    width: min(500px, 100%);
     max-height: calc(100dvh - 32px);
     box-sizing: border-box;
     overflow: auto;
     margin: 0;
-    padding: 20px;
-    border-radius: 14px;
+    padding: 22px;
+    border-radius: 16px;
     background: #ffffff;
     box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
 }
@@ -168,22 +185,24 @@ export default {
 }
 
 .box-header p {
-    margin: 0 0 4px;
+    margin: 0 0 2px;
     color: #2b7286;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
-    letter-spacing: 0;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
 .box-header h2 {
     margin: 0;
     color: #1f2937;
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 800;
 }
 
 .close-icon {
+    display: grid;
+    place-items: center;
     width: 34px;
     height: 34px;
     border: 1px solid rgba(31, 41, 55, 0.08);
@@ -193,6 +212,10 @@ export default {
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
+}
+
+.close-icon:hover {
+    background: #eef2f6;
 }
 
 .field {
@@ -207,10 +230,10 @@ export default {
     font-weight: 800;
 }
 
-.field input {
+.field input[type="text"] {
     box-sizing: border-box;
     width: 100%;
-    padding: 12px;
+    padding: 11px 12px;
     border: 1px solid rgba(31, 41, 55, 0.14);
     border-radius: 10px;
     background: #f8fafc;
@@ -219,8 +242,8 @@ export default {
     outline: none;
 }
 
-.field input:focus {
-    border-color: rgba(35, 111, 134, 0.42);
+.field input[type="text"]:focus {
+    border-color: rgba(35, 111, 134, 0.45);
     box-shadow: 0 0 0 4px rgba(35, 111, 134, 0.10);
 }
 
@@ -230,7 +253,9 @@ export default {
     gap: 10px;
 }
 
-.color-ball {
+.color-ball,
+.custom-color-ball {
+    position: relative;
     width: 34px;
     height: 34px;
     border: 2px solid rgba(31, 41, 55, 0.12);
@@ -240,13 +265,31 @@ export default {
     transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
+.custom-color-ball {
+    display: grid;
+    place-items: center;
+    background: conic-gradient(#ff6b4a, #ffd166, #7bc96f, #3a86ff, #b5179e, #ff6b4a);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 800;
+    overflow: hidden;
+}
+
+.custom-color-ball input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
 .color-ball:hover,
-.color-ball.active {
+.color-ball.active,
+.custom-color-ball:hover {
     transform: translateY(-2px);
     border-color: #236f86;
     box-shadow:
-        inset 0 0 0 2px rgba(255, 255, 255, 0.58),
-        0 8px 18px rgba(31, 41, 55, 0.14);
+        inset 0 0 0 2px rgba(255, 255, 255, 0.65),
+        0 8px 18px rgba(31, 41, 55, 0.16);
 }
 
 .button-grid {
@@ -257,19 +300,26 @@ export default {
 
 .button-grid button {
     min-height: 42px;
+    padding: 0 10px;
     border: 1px solid rgba(35, 111, 134, 0.16);
-    border-radius: 8px;
+    border-radius: 9px;
     background: #eef7f8;
     color: #19596d;
     font: inherit;
-    font-weight: 800;
+    font-size: 14px;
+    font-weight: 700;
     cursor: pointer;
-    transition: transform 0.16s ease, background 0.16s ease;
+    transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.button-grid button:hover {
-    transform: translateY(-2px);
+.button-grid button:hover:not(:disabled) {
+    transform: translateY(-1px);
     background: #dff0f2;
+}
+
+.button-grid button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
 }
 
 .button-grid .danger {
@@ -278,7 +328,7 @@ export default {
     color: #991b1b;
 }
 
-.button-grid .danger:hover {
+.button-grid .danger:hover:not(:disabled) {
     background: #ffe4e6;
 }
 
@@ -288,7 +338,7 @@ export default {
     color: #9a3412;
 }
 
-.button-grid .warning:hover {
+.button-grid .warning:hover:not(:disabled) {
     background: #ffedd5;
 }
 

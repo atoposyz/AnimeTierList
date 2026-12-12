@@ -1,9 +1,12 @@
 .ranking-page {
   --ranking-ink: #192638;
+  --ranking-muted: #5b6b7f;
   --ranking-accent: #236f86;
   --ranking-accent-hover: #19596d;
+  --ranking-accent-soft: #eaf5f7;
   --ranking-line: #dce4eb;
   --ranking-panel: #f7f9fc;
+  --ranking-card: #ffffff;
   --ranking-radius: 18px;
   position: relative;
   min-height: 100vh;
@@ -75,8 +78,8 @@
 
 .ranking-hero {
   display: grid;
-  gap: 26px;
-  padding: 28px 0 22px;
+  gap: 20px;
+  padding: 24px 0 20px;
   color: #fff;
 }
 
@@ -117,20 +120,24 @@
 }
 
 .ranking-nav {
-  background: rgb(15 24 39 / 92%);
-  border: 1px solid rgb(255 255 255 / 26%);
+  background: rgb(15 24 39 / 82%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgb(6 10 18 / 28%);
 }
 
 .ranking-nav a,
 .ranking-tabs a {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
+  padding: 0 14px;
+  border-radius: 9px;
   text-decoration: none;
   font-size: 14px;
   font-weight: 700;
+  transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .ranking-nav a {
@@ -139,12 +146,13 @@
 
 .ranking-nav a:hover {
   color: #fff;
-  background: #344456;
+  background: rgb(255 255 255 / 12%);
 }
 
 .ranking-nav a[aria-current] {
   background: #ecf8fb;
   color: #174e60;
+  box-shadow: 0 2px 8px rgb(6 10 18 / 18%);
 }
 
 .ranking-tabs {
@@ -163,7 +171,7 @@
 }
 
 .ranking-tabs a[aria-current="page"] {
-  box-shadow: 0 1px 3px rgb(25 38 56 / 14%);
+  box-shadow: 0 2px 6px rgb(25 38 56 / 12%);
 }
 
 .ranking-page :is(a, button):focus-visible {
@@ -172,11 +180,11 @@
 }
 
 .ranking-surface {
-  padding: clamp(12px, 2.4vw, 24px);
-  border: 1px solid #fff;
+  padding: clamp(14px, 2.4vw, 24px);
+  border: 1px solid rgb(255 255 255 / 85%);
   border-radius: var(--ranking-radius);
   background: var(--ranking-panel);
-  box-shadow: 0 16px 42px rgb(8 14 25 / 30%);
+  box-shadow: 0 20px 50px rgb(8 14 25 / 34%);
 }
 
 .ranking-footer {

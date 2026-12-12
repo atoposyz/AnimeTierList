@@ -1,8 +1,15 @@
-import { animeBrowseFilters, animeCoverUrl as getCoverURLById, animeDisplayCoverUrl, animePreviewUrl, fetchAnimeTitle, searchBangumiAnime } from './animeApi.js';
+import {
+    animeBrowseFilters,
+    animeCoverUrl as getCoverURLById,
+    animeDisplayCoverUrl,
+    animePreviewUrl,
+    fetchAnimeTitle,
+    searchBangumiAnime,
+} from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
+import { showToast } from './toast.js';
 
 const htmlEl = document.documentElement;
-
 const Images = {};
 
 const loadImage = (id, onLoad) => {
@@ -20,45 +27,108 @@ const loadImage = (id, onLoad) => {
     el.src = animeDisplayCoverUrl(id);
 };
 
-
 const APIURL = `https://lab.magiconch.com/api/bangumi/`;
+
 const gridSuggestions = [
-    { id: 464376, title: '败犬女主太多了！' },
-    { id: 389156, title: '地。-关于地球的运动-' },
-    { id: 431767, title: 'GIRLS BAND CRY' },
-    { id: 395378, title: '迷宫饭' },
-    { id: 372010, title: '狼与香辛料 行商邂逅贤狼' },
-    { id: 404809, title: '末日列车去哪里？' },
-    { id: 429644, title: '名侦探柯南：百万美元的五棱星' },
-    { id: 448478, title: '失忆投捕' },
+    { id: 604826, title: '超辉夜姬！' },
+    { id: 515759, title: '葬送的芙莉莲 第二季' },
+    { id: 622206, title: '尼古喵喵' },
+    { id: 501963, title: '无职转生 第三季 ～到了异世界就拿出真本事～' },
+    { id: 443831, title: 'Fate/strange Fake' },
+    { id: 554779, title: '学生会也有洞！' },
+    { id: 525565, title: '相反的你和我' },
+    { id: 472741, title: '咒术回战 死灭回游 前篇' },
 ];
 const gridTitles = new Map(gridSuggestions.map(({ id, title }) => [id, title]));
 
-export default class AnimeGrid {
-    constructor({ el, title, key, types, col, row, aninum, copyRight = '我的动画喜好表', initialBangumis, edited = false }) {
-        this.el = el;
+export const GRID_THEMES = {
+    light: {
+        id: 'light',
+        label: '简约白',
+        bg: '#ffffff',
+        emptyBg: '#f6f8fb',
+        emptyPlus: '#cbd5e1',
+        labelBg: '#f8fafc',
+        border: '#243041',
+        innerBorder: '#dce4eb',
+        title: '#192638',
+        labelText: '#1f2937',
+        textCell: '#1e293b',
+        watermark: '#8a99ad',
+        accent: '#236f86',
+    },
+    warm: {
+        id: 'warm',
+        label: '暖纸感',
+        bg: '#fbf7ef',
+        emptyBg: '#f4eee2',
+        emptyPlus: '#cbbba3',
+        labelBg: '#f1e9da',
+        border: '#3f3427',
+        innerBorder: '#dfd3c0',
+        title: '#2c2319',
+        labelText: '#3a2f22',
+        textCell: '#33281d',
+        watermark: '#968773',
+        accent: '#a45d36',
+    },
+    dark: {
+        id: 'dark',
+        label: '暗夜画廊',
+        bg: '#121926',
+        emptyBg: '#192336',
+        emptyPlus: '#3b4d68',
+        labelBg: '#1c273b',
+        border: '#394b66',
+        innerBorder: '#28364d',
+        title: '#f8fafc',
+        labelText: '#e2e8f0',
+        textCell: '#f1f5f9',
+        watermark: '#64748b',
+        accent: '#38bdf8',
+    },
+};
 
+export default class AnimeGrid {
+    constructor({
+        el,
+        title,
+        key,
+        types,
+        col,
+        row,
+        aninum,
+        copyRight = '我的动画喜好表',
+        theme = 'light',
+        initialBangumis,
+        edited = false,
+        onStateChange,
+    }) {
+        this.el = el;
         this.key = key;
         this.types = types;
         this.bangumis = initialBangumis ? [...initialBangumis] : [];
         this.edited = edited;
         this.storageInitialized = storageAllowed.value;
-
         this.title = title;
-
+        this.copyRight = copyRight;
+        this.themeId = GRID_THEMES[theme] ? theme : 'light';
         this.row = row;
         this.col = col;
-
         this.aninum = aninum;
-        
+        this.onStateChange = onStateChange;
+        this.swapMode = false;
+        this.swapSource = null;
+        this.hoveredCellIndex = null;
 
         if (!initialBangumis) this.restoreBangumis();
-        this.deleteExBangumis()
+        this.deleteExBangumis();
 
         el.innerHTML = this.generatorHTML({ title });
 
         this.currentBangumiIndex = null;
         this.searchBoxEl = el.querySelector('.search-bangumis-box');
+        this.searchHeadingEl = el.querySelector('.grid-modal-title');
         this.formEl = el.querySelector('form');
         this.searchInputEl = this.formEl.querySelector('input');
         this.animeListEl = el.querySelector('.anime-list');
@@ -67,8 +137,7 @@ export default class AnimeGrid {
         this.searchRetryEl = el.querySelector('.grid-search-retry');
         this.posterTitleEl = el.querySelector('.grid-poster-title');
 
-
-        this.animeListEl.onclick = e=>{
+        this.animeListEl.onclick = e => {
             const item = e.target.closest('.anime-item');
             if (!item) return;
             const id = Number(item.dataset.id);
@@ -83,310 +152,314 @@ export default class AnimeGrid {
             if (!this.searchInputEl.value.trim() && this.submittedKeyword) this.showSuggestions();
         };
 
+        this.searchBoxEl.addEventListener('click', e => {
+            if (e.target === this.searchBoxEl) this.closeSearchBox();
+        });
+
         const canvas = el.querySelector('canvas');
         const ctx = canvas.getContext('2d');
 
         this.canvas = canvas;
         this.ctx = ctx;
 
-        const bodyMargin = 20;
+        this.bodyMargin = 24;
+        this.contentWidth = col * 124;
+        this.contentHeight = row * 194;
+        this.colWidth = Math.ceil(this.contentWidth / col);
+        this.rowHeight = Math.ceil(this.contentHeight / row);
+        this.titleHeight = 46;
+        this.footerHeight = 22;
+        this.fontHeight = 28;
 
+        this.width = this.contentWidth + this.bodyMargin * 2;
+        this.height = this.contentHeight + this.bodyMargin * 2 + this.titleHeight + this.footerHeight;
+        this.scale = Math.max(this.width, this.height) * 3 <= 4096 ? 3 : 2;
 
+        canvas.width = this.width * this.scale;
+        canvas.height = this.height * this.scale;
 
-        const contentWidth = col * 120;
-        const contentHeight = row * 187;
+        this.imageWidth = this.colWidth - 2;
+        this.imageHeight = this.rowHeight - this.fontHeight - 2;
+        this.canvasRatio = this.imageWidth / this.imageHeight;
 
-        const colWidth = Math.ceil(contentWidth / col);
-        const rowHeight = Math.ceil(contentHeight / row);
-        const titleHeight = 40;
-        const fontHeight = 24;
-
-        this.fontHeight = fontHeight;
-
-        const width = contentWidth + bodyMargin * 2;
-        const height = contentHeight + bodyMargin * 2 + titleHeight;
-        const scale = Math.max(width, height) * 3 <= 4096 ? 3 : 2;
-
-
-        canvas.width = width * scale;
-        canvas.height = height * scale;
-
-        ctx.fillStyle = '#FFF';
-        ctx.fillRect(
-            0,0, 
-            width * scale,height * scale
-        );
-
-        const copyRightText = [
-            //'@atoposyz',
-            copyRight,
-            '动画信息来自番组计划',
-            '禁止商业、盈利用途'
-        ].join(' · ');
-
-
-        ctx.textAlign = 'left';
-        ctx.font = `${9 * scale}px sans-serif`;
-        ctx.fillStyle = '#AAA';
-        ctx.textBaseline = 'middle';
-        ctx.lineCap  = 'round';
-        ctx.lineJoin = 'round';
-        ctx.fillText(
-            copyRightText,
-            19 * scale,
-            (height - 10) * scale
-        );
-
-        ctx.scale(scale,scale);
-        ctx.translate(
-            bodyMargin,
-            bodyMargin + titleHeight
-        );
-
-        ctx.font = '16px sans-serif';
-        ctx.fillStyle = '#222';
-        ctx.textAlign = 'center';
-
-
-        ctx.save();
-
-
-        ctx.font = 'bold 32px sans-serif';
-        ctx.fillText(title,contentWidth / 2, -26 );
-
-
-
-
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#222';
-
-        for(let y = 0;y <= row;y++){
-
-            ctx.beginPath();
-            ctx.moveTo(0,y * rowHeight);
-            ctx.lineTo(contentWidth,y * rowHeight);
-            ctx.globalAlpha = 1;
-            ctx.stroke();
-
-            if( y === row) break;
-            ctx.beginPath();
-            ctx.moveTo(0,y * rowHeight + rowHeight - fontHeight);
-            ctx.lineTo(contentWidth,y * rowHeight + rowHeight - fontHeight);
-            ctx.globalAlpha = .2;
-            ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        for(let x = 0;x <= col;x++){
-            ctx.beginPath();
-            ctx.moveTo(x * colWidth,0);
-            ctx.lineTo(x * colWidth,contentHeight);
-            ctx.stroke();
-        }
-        ctx.restore();
-
-
-        for(let y = 0;y < row;y++){
-
-            for(let x = 0;x < col;x++){
-                const top = y * rowHeight;
-                const left = x * colWidth;
-                const type = types[y * col + x];
-                ctx.fillText(
-                    type,
-                    left + colWidth / 2,
-                    top + rowHeight - fontHeight / 2,
-                );
-            }
-        }
-
-
-        const imageWidth = colWidth - 2;
-        const imageHeight = rowHeight - fontHeight;
-        const canvasRatio = imageWidth / imageHeight;
-
-
-        this.imageWidth = imageWidth;
-        this.imageHeight = imageHeight;
-        this.colWidth = colWidth;
-        this.rowHeight = rowHeight;
-        this.canvasRatio = canvasRatio;
-        
-        ctx.font = 'bold 32px sans-serif';
-        
         this.outputEl = el.querySelector('.output-box');
         this.outputImageEl = this.outputEl.querySelector('img');
+        this.outputEl.addEventListener('click', e => {
+            if (e.target === this.outputEl) this.closeOutput();
+        });
 
-
-        
         const cellAt = e => {
             const rect = canvas.getBoundingClientRect();
-            const x = (e.clientX - rect.left) / rect.width * width - bodyMargin;
-            const y = (e.clientY - rect.top) / rect.height * height - bodyMargin - titleHeight;
-            if (x < 0 || x >= contentWidth || y < 0 || y >= contentHeight) return;
-            const index = Math.floor(y / rowHeight) * col + Math.floor(x / colWidth);
-            return { index, isPosterArea: y % rowHeight < imageHeight };
+            const x = ((e.clientX - rect.left) / rect.width) * this.width - this.bodyMargin;
+            const y = ((e.clientY - rect.top) / rect.height) * this.height - this.bodyMargin - this.titleHeight;
+            if (x < 0 || x >= this.contentWidth || y < 0 || y >= this.contentHeight) return;
+            const index = Math.floor(y / this.rowHeight) * this.col + Math.floor(x / this.colWidth);
+            if (index < 0 || index >= this.types.length) return;
+            return { index, isPosterArea: y % this.rowHeight < this.imageHeight };
         };
+
         canvas.onclick = e => {
             const cell = cellAt(e);
-            if (cell) this.openSearchBox(cell.index);
+            if (!cell) return;
+            if (this.swapMode) {
+                this.handleSwapClick(cell.index);
+            } else {
+                this.openSearchBox(cell.index);
+            }
         };
+
         canvas.onpointermove = e => {
             if (e.pointerType === 'touch') return;
             const cell = cellAt(e);
+            const nextHover = cell ? cell.index : null;
+            if (nextHover !== this.hoveredCellIndex) {
+                this.hoveredCellIndex = nextHover;
+                this.renderCanvas();
+            }
             const id = cell?.isPosterArea ? Number(this.bangumis[cell.index]) : 0;
             if (Number.isSafeInteger(id) && id > 0) this.trackPosterTitle(id, e);
             else this.hidePosterTitle();
         };
-        canvas.onpointerleave = () => this.hidePosterTitle();
-        
-        el.onclick = e=>{
+
+        canvas.onpointerleave = () => {
+            this.hidePosterTitle();
+            if (this.hoveredCellIndex !== null) {
+                this.hoveredCellIndex = null;
+                this.renderCanvas();
+            }
+        };
+
+        el.onclick = e => {
             const { target } = e;
             const browseButton = target.closest('[data-anime-browse]');
             if (browseButton) return this.showBrowse(browseButton.dataset.animeBrowse);
-            const action = target.getAttribute('action');
-            if(!action) return;
-            
+            const actionEl = target.closest('[action]');
+            const action = actionEl?.getAttribute('action');
+            if (!action) return;
             const actionFunc = this[action];
-            if(!actionFunc) return;
-
+            if (!actionFunc) return;
             actionFunc.call(this);
-        }
-        
-        this.drawBangumis();
+        };
 
+        this.keydownHandler = e => {
+            if (e.key !== 'Escape') return;
+            if (this.searchBoxEl.dataset.show === 'true') this.closeSearchBox();
+            else if (this.outputEl.dataset.show === 'true') this.closeOutput();
+        };
+        window.addEventListener('keydown', this.keydownHandler);
+
+        this.renderCanvas();
+        this.notifyState();
     }
-    generatorHTML({title}){
+
+    get theme() {
+        return GRID_THEMES[this.themeId] || GRID_THEMES.light;
+    }
+
+    notifyState() {
+        if (typeof this.onStateChange !== 'function') return;
+        const filled = this.bangumis.slice(0, this.aninum).filter(Boolean).length;
+        this.onStateChange({
+            filled,
+            total: this.aninum,
+            swapMode: this.swapMode,
+            swapSource: this.swapSource,
+            swapSourceLabel: this.swapSource !== null ? this.types[this.swapSource] : '',
+        });
+    }
+
+    setTitle(newTitle) {
+        const cleaned = (newTitle || '').trim();
+        this.title = cleaned || '动画个人喜好表';
+        this.renderCanvas();
+    }
+
+    setTheme(themeId) {
+        if (!GRID_THEMES[themeId] || this.themeId === themeId) return;
+        this.themeId = themeId;
+        this.renderCanvas();
+    }
+
+    setSwapMode(enabled) {
+        this.swapMode = Boolean(enabled);
+        this.swapSource = null;
+        this.renderCanvas();
+        this.notifyState();
+    }
+
+    handleSwapClick(index) {
+        if (this.swapSource === null) {
+            this.swapSource = index;
+            this.renderCanvas();
+            this.notifyState();
+            return;
+        }
+        if (this.swapSource === index) {
+            this.swapSource = null;
+            this.renderCanvas();
+            this.notifyState();
+            return;
+        }
+        const a = this.swapSource;
+        const b = index;
+        ;[this.bangumis[a], this.bangumis[b]] = [this.bangumis[b], this.bangumis[a]];
+        this.swapSource = null;
+        this.edited = true;
+        this.saveBangumisToLocalStorage();
+        this.renderCanvas();
+        this.notifyState();
+        showToast(`已交换「${this.types[a]}」与「${this.types[b]}」`, 'success');
+    }
+
+    clearAll() {
+        this.generatorDefaultBangumis();
+        this.edited = true;
+        this.swapSource = null;
+        this.saveBangumisToLocalStorage();
+        this.renderCanvas();
+        this.notifyState();
+    }
+
+    generatorHTML() {
         return `<canvas></canvas>
 <span class="grid-poster-title" hidden></span>
-<div class="ctrl-box">
-    <a class="generator-btn ui-btn" action="downloadImage">生成${title}</a>
-</div>
 <div class="search-bangumis-box ui-shadow" data-show="false">
     <div class="content-box">
+        <div class="grid-modal-header">
+            <h3 class="grid-modal-title">选择动画</h3>
+            <button type="button" class="grid-modal-close" action="closeSearchBox" aria-label="关闭">×</button>
+        </div>
         <form role="search">
-            <input type="search" aria-label="动画名称" placeholder="输入动画名称" enterkeyhint="search" autocomplete="off">
-            <button class="ui-btn" type="submit">搜索</button>
+            <input type="search" aria-label="动画名称" placeholder="输入动画名称搜索…" enterkeyhint="search" autocomplete="off">
+            <button class="ui-btn current" type="submit">搜索</button>
         </form>
         <div class="grid-browse-filters" role="group" aria-label="浏览动画">
-            ${animeBrowseFilters.map(filter => `<button class="ui-btn" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
+            ${animeBrowseFilters.map(filter => `<button class="ui-btn filter-chip" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
         </div>
         <p class="grid-search-status" role="status" hidden></p>
         <button class="ui-btn grid-search-retry" type="button" hidden>重试</button>
         <div class="anime-list"></div>
-        <div class="foot">
-            <a class="close ui-btn" action="setInputText">没找到，就用搜索框里的文字了</a>
-            <a class="close ui-btn" action="setNull">重设为空</a>
-            <a class="close ui-btn current" action="closeSearchBox">关闭选框</a>
+        <div class="foot grid-modal-foot">
+            <button type="button" class="ui-btn" action="setInputText">填入搜索框文字</button>
+            <button type="button" class="ui-btn danger-soft" action="setNull">清空此格</button>
+            <button type="button" class="ui-btn current" action="closeSearchBox">关闭</button>
         </div>
     </div>
 </div>
 <div class="output-box ui-shadow" data-show="false">
-    <div class="content-box">
-        <h3>生成好啦~</h3>
-        <img>
-        <div class="body">
-            <p>在 微博、微信、企鹅 应用中，请长按图片进行保存</p>
+    <div class="content-box output-modal-box">
+        <div class="grid-modal-header">
+            <h3>图片已生成</h3>
+            <button type="button" class="grid-modal-close" action="closeOutput" aria-label="关闭">×</button>
         </div>
-        <div class="foot">
-            <a class="close ui-btn current" action="closeOutput">关闭</a>
+        <div class="output-img-wrap">
+            <img alt="生成的动画格子图">
+        </div>
+        <p class="output-tip">手机端如无法自动下载，请长按上方图片保存。</p>
+        <div class="foot output-foot">
+            <button type="button" class="ui-btn" action="copyOutputImage">复制图片</button>
+            <button type="button" class="ui-btn current" action="triggerDownloadOutput">重新下载</button>
         </div>
     </div>
 </div>`;
     }
-    generatorDefaultBangumis(){
+
+    generatorDefaultBangumis() {
         this.bangumis = new Array(this.types.length).fill(null);
     }
-    getBangumiIdsText(){
-        return this.bangumis.map(i=>String( i || 0 )).join(',')
+
+    getBangumiIdsText() {
+        return this.bangumis.map(i => String(i || 0)).join(',');
     }
 
-    restoreBangumis(){
+    restoreBangumis() {
         const bangumisText = readBrowserData(this.key);
-
-        if(!bangumisText) return this.generatorDefaultBangumis();
-
-        this.bangumis = bangumisText.split(/,/g).map(i=>/^\d+$/.test(i) ? +i : i);
+        if (!bangumisText) return this.generatorDefaultBangumis();
+        this.bangumis = bangumisText.split(/,/g).map(i => (/^\d+$/.test(i) ? +i : i));
+        while (this.bangumis.length < this.types.length) this.bangumis.push(null);
     }
-    saveBangumisToLocalStorage(){
+
+    saveBangumisToLocalStorage() {
         saveBrowserData(this.key, this.getBangumiIdsText());
     }
 
-    resumeStorage(){
+    resumeStorage() {
         if (!this.storageInitialized && !this.edited) {
             this.restoreBangumis();
             this.deleteExBangumis();
-            this.drawBangumis();
+            this.renderCanvas();
+            this.notifyState();
         } else {
             this.saveBangumisToLocalStorage();
         }
         this.storageInitialized = true;
     }
 
-
-
-    openSearchBox(index){
+    openSearchBox(index) {
         this.hidePosterTitle();
         this.currentBangumiIndex = index;
-        htmlEl.setAttribute('data-no-scroll',true);
-        this.searchBoxEl.setAttribute('data-show',true);
-        
-        this.searchInputEl.focus();
+        const label = this.types[index];
+        if (this.searchHeadingEl) {
+            this.searchHeadingEl.textContent = label ? `为「${label}」选择动画` : '选择动画';
+        }
+        htmlEl.setAttribute('data-no-scroll', true);
+        this.searchBoxEl.setAttribute('data-show', true);
 
         const value = this.bangumis[index] || '';
-
-        if(!/^\d+$/.test(value)){
-            this.searchInputEl.value = value;
-        }
+        this.searchInputEl.value = !/^\d+$/.test(value) ? value : '';
         this.showSuggestions();
+        if (!window.matchMedia('(pointer: coarse)').matches) {
+            this.searchInputEl.focus();
+        }
     }
-    closeSearchBox(){
+
+    closeSearchBox() {
         this.searchRequest = undefined;
         this.searchRetryEl.onclick = null;
         this.currentBangumiIndex = null;
         htmlEl.removeAttribute('data-no-scroll');
-        this.searchBoxEl.setAttribute('data-show',false);
+        this.searchBoxEl.setAttribute('data-show', false);
         this.searchInputEl.value = '';
     }
-    
-    setInputText(){
-        const text = this.searchInputEl.value.trim().replace(/,/g,'');
-        if(!text) return this.searchInputEl.focus();
+
+    setInputText() {
+        const text = this.searchInputEl.value.trim().replace(/,/g, '');
+        if (!text) return this.searchInputEl.focus();
         this.setCurrentBangumi(text);
     }
-    setNull(){
+
+    setNull() {
         this.setCurrentBangumi(null);
     }
 
-    setCurrentBangumi(value){
-        if(this.currentBangumiIndex === null) return;
-
+    setCurrentBangumi(value) {
+        if (this.currentBangumiIndex === null) return;
         this.bangumis[this.currentBangumiIndex] = value;
         this.edited = true;
         this.saveBangumisToLocalStorage();
-        this.drawBangumis();
-
+        this.renderCanvas();
+        this.notifyState();
         this.closeSearchBox();
     }
 
-
-    searchByTitle(){
+    searchByTitle() {
         const keyword = this.searchInputEl.value.trim();
         if (!keyword) return this.showSuggestions();
         this.submittedKeyword = keyword;
         return this.loadSearchResults(() => searchBangumiAnime(keyword));
     }
 
-    showSuggestions(){
+    showSuggestions() {
         this.searchRequest = undefined;
         this.submittedKeyword = '';
         this.setBrowseFilter(null);
         this.searchRetryEl.hidden = true;
         this.searchRetryEl.onclick = null;
-        this.setSearchStatus('');
+        this.setSearchStatus('2026 热门推荐 · 点击海报即可填入');
         this.resetAnimeList(gridSuggestions);
     }
 
-    showBrowse(id){
+    showBrowse(id) {
         if (this.browseFilter?.id === id) {
             return this.showSuggestions();
         }
@@ -396,19 +469,19 @@ export default class AnimeGrid {
         return this.loadSearchResults(filter.load, filter);
     }
 
-    setBrowseFilter(filter){
+    setBrowseFilter(filter) {
         this.browseFilter = filter;
         for (const button of this.browseButtons) {
             button.setAttribute('aria-pressed', String(button.dataset.animeBrowse === filter?.id));
         }
     }
 
-    setSearchStatus(message){
+    setSearchStatus(message) {
         this.searchStatusEl.textContent = message;
         this.searchStatusEl.hidden = !message;
     }
 
-    async loadSearchResults(load, filter){
+    async loadSearchResults(load, filter) {
         const request = {};
         this.searchRequest = request;
         this.setBrowseFilter(filter);
@@ -421,8 +494,10 @@ export default class AnimeGrid {
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
             const emptyMessage = filter ? '这个分类暂时没有动画。' : '没有找到动画，试试其他片名。';
-            const count = `${animes.length} 部`;
-            this.setSearchStatus(animes.length ? [filter?.title, filter?.sortLabel, count].filter(Boolean).join(' · ') : emptyMessage);
+            const count = `共 ${animes.length} 部`;
+            this.setSearchStatus(
+                animes.length ? [filter?.title, filter?.sortLabel, count].filter(Boolean).join(' · ') : emptyMessage,
+            );
         } catch {
             if (this.searchRequest !== request) return;
             this.setSearchStatus('加载失败，请重试。');
@@ -433,129 +508,268 @@ export default class AnimeGrid {
         }
     }
 
-    resetAnimeList(animes){
+    resetAnimeList(animes) {
         const items = animes.map(anime => {
-            const item = document.createElement('div');
+            const item = document.createElement('button');
+            item.type = 'button';
             item.className = 'anime-item';
             item.dataset.id = anime.id;
             item.title = anime.title;
+
+            const art = document.createElement('span');
+            art.className = 'anime-item-art';
+
             const cover = document.createElement('img');
             cover.src = animePreviewUrl(anime);
-            cover.addEventListener('error', () => { cover.src = getCoverURLById(anime.id); }, { once: true });
+            cover.addEventListener(
+                'error',
+                () => {
+                    cover.src = getCoverURLById(anime.id);
+                },
+                { once: true },
+            );
             cover.alt = '';
             cover.loading = 'lazy';
-            const title = document.createElement('h3');
+            art.append(cover);
+
+            const title = document.createElement('span');
+            title.className = 'anime-item-title';
             title.textContent = anime.title;
-            item.append(cover, title);
+
+            item.append(art, title);
             return item;
         });
         this.animeListEl.replaceChildren(...items);
         this.animeListEl.scrollTop = 0;
     }
 
-    drawBangumis(){
-        const { 
-            col,row, 
-            colWidth,rowHeight, 
-            imageWidth,imageHeight,
-            bangumis,
-            canvasRatio,
+    renderCanvas({ exportMode = false } = {}) {
+        const {
             ctx,
+            scale,
+            width,
+            height,
+            bodyMargin,
+            titleHeight,
+            contentWidth,
+            contentHeight,
+            col,
+            row,
+            colWidth,
+            rowHeight,
+            fontHeight,
+            imageWidth,
+            imageHeight,
+            types,
+            theme,
         } = this;
 
-        for(let index in bangumis){
-            const id = bangumis[index];
-            const x = index % col;
-            const y = Math.floor(index / col);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-            if(!id){
-                ctx.save();
-                ctx.fillStyle = '#FFF';
-                ctx.fillRect(
-                    x * colWidth + 1,
-                    y * rowHeight + 1, 
-                    imageWidth,
-                    imageHeight,
-                )
-                ctx.fillStyle = '#d3d3d3';
-                ctx.fillRect(
-                    x * colWidth + 1,
-                    y * rowHeight + imageHeight - 1, 
-                    imageWidth,
-                    2,
-                )
-                ctx.restore();
-                continue;
+        // Background
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, width * scale, height * scale);
+
+        ctx.scale(scale, scale);
+
+        // Watermark footer
+        const copyRightText = [this.copyRight, '动画信息来自番组计划', '禁止商业、盈利用途'].join(' · ');
+        ctx.textAlign = 'left';
+        ctx.font = '500 10px Inter, "Noto Sans SC", sans-serif';
+        ctx.fillStyle = theme.watermark;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(copyRightText, bodyMargin, height - bodyMargin * 0.55);
+
+        ctx.translate(bodyMargin, bodyMargin + titleHeight);
+
+        // Title
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 28px Inter, "Noto Sans SC", sans-serif';
+        ctx.fillStyle = theme.title;
+        ctx.fillText(this.title, contentWidth / 2, -titleHeight / 2 - 2, contentWidth);
+
+        // Cell backgrounds & labels
+        for (let y = 0; y < row; y++) {
+            for (let x = 0; x < col; x++) {
+                const index = y * col + x;
+                const left = x * colWidth;
+                const top = y * rowHeight;
+
+                // Poster area background
+                ctx.fillStyle = theme.emptyBg;
+                ctx.fillRect(left + 1, top + 1, imageWidth, imageHeight);
+
+                // Label area background
+                ctx.fillStyle = theme.labelBg;
+                ctx.fillRect(left + 1, top + rowHeight - fontHeight - 1, imageWidth, fontHeight);
+
+                // Label text
+                const type = types[index] ?? '';
+                ctx.font = '700 14px Inter, "Noto Sans SC", sans-serif';
+                ctx.fillStyle = theme.labelText;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(type, left + colWidth / 2, top + rowHeight - fontHeight / 2 - 1, colWidth - 10);
             }
-    
-            if(!/^\d+$/.test(id)){ // 非数字
-    
+        }
+
+        // Draw cell contents (posters or text or empty +)
+        this.drawBangumiCells({ exportMode });
+
+        // Crisp grid lines
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = theme.border;
+
+        // Horizontal lines
+        for (let y = 0; y <= row; y++) {
+            ctx.beginPath();
+            ctx.moveTo(0, y * rowHeight);
+            ctx.lineTo(contentWidth, y * rowHeight);
+            ctx.stroke();
+
+            if (y < row) {
                 ctx.save();
-                ctx.fillStyle = '#FFF';
-                ctx.fillRect(
-                    x * colWidth + 1,
-                    y * rowHeight + 1, 
-                    imageWidth,
-                    imageHeight,
-                )
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = theme.innerBorder;
+                ctx.beginPath();
+                ctx.moveTo(0, y * rowHeight + rowHeight - fontHeight - 1);
+                ctx.lineTo(contentWidth, y * rowHeight + rowHeight - fontHeight - 1);
+                ctx.stroke();
                 ctx.restore();
-                ctx.fillText(
-                    id,
-                    (x + 0.5) * colWidth,
-                    (y + 0.5) * rowHeight - 4, 
-                    imageWidth - 10,
-                );
-                continue;
             }
-            
-            loadImage(id, el => {
-                if (bangumis[index] !== id) return;
-                const { naturalWidth, naturalHeight } = el;
-                const originRatio = el.naturalWidth / el.naturalHeight;
-    
-                let sw, sh, sx, sy;
-                if(originRatio < canvasRatio){
-                    sw = naturalWidth
-                    sh = naturalWidth / imageWidth * imageHeight;
-                    sx = 0
-                    sy = (naturalHeight - sh)
-                }else{
-                    sh = naturalHeight
-                    sw = naturalHeight / imageHeight * imageWidth;
-                    sx = (naturalWidth - sw)
-                    sy = 0
+        }
+
+        // Vertical lines
+        for (let x = 0; x <= col; x++) {
+            ctx.beginPath();
+            ctx.moveTo(x * colWidth, 0);
+            ctx.lineTo(x * colWidth, contentHeight);
+            ctx.stroke();
+        }
+
+        // Interactive overlays (hover & swap highlight — omitted in exported image)
+        if (!exportMode) {
+            if (this.hoveredCellIndex !== null && this.hoveredCellIndex !== this.swapSource) {
+                this.drawCellOutline(this.hoveredCellIndex, theme.accent, 2.5, 0.72);
+            }
+            if (this.swapSource !== null) {
+                this.drawCellOutline(this.swapSource, '#f59e0b', 3.5, 1);
+            }
+        }
+
+        ctx.restore();
+    }
+
+    drawCellOutline(index, color, lineWidth, alpha) {
+        const { ctx, col, colWidth, rowHeight } = this;
+        const x = (index % col) * colWidth;
+        const y = Math.floor(index / col) * rowHeight;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(x + lineWidth / 2, y + lineWidth / 2, colWidth - lineWidth, rowHeight - lineWidth);
+        ctx.restore();
+    }
+
+    drawBangumiCells({ exportMode = false } = {}) {
+        const { col, colWidth, rowHeight, imageWidth, imageHeight, bangumis, canvasRatio, ctx, theme } = this;
+
+        for (let i = 0; i < this.types.length; i++) {
+            const id = bangumis[i];
+            const x = i % col;
+            const y = Math.floor(i / col);
+            const left = x * colWidth + 1;
+            const top = y * rowHeight + 1;
+
+            if (!id) {
+                if (!exportMode) {
+                    const cx = left + imageWidth / 2;
+                    const cy = top + imageHeight / 2;
+                    ctx.save();
+                    ctx.strokeStyle = theme.emptyPlus;
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 8, cy);
+                    ctx.lineTo(cx + 8, cy);
+                    ctx.moveTo(cx, cy - 8);
+                    ctx.lineTo(cx, cy + 8);
+                    ctx.stroke();
+                    ctx.restore();
                 }
-    
-                ctx.drawImage(
-                    el,
-                    
-                    sx, sy,
-                    sw, sh, 
-    
-                    x * colWidth + 1,
-                    y * rowHeight + 1, 
-                    imageWidth,
-                    imageHeight,
-                );
-            })
+                continue;
+            }
+
+            if (!/^\d+$/.test(String(id))) {
+                ctx.save();
+                ctx.fillStyle = theme.emptyBg;
+                ctx.fillRect(left, top, imageWidth, imageHeight);
+                ctx.fillStyle = theme.textCell;
+                ctx.font = '700 18px Inter, "Noto Sans SC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(id), left + imageWidth / 2, top + imageHeight / 2, imageWidth - 14);
+                ctx.restore();
+                continue;
+            }
+
+            const cached = Images[id];
+            if (cached) {
+                this.drawCoverImage(cached, left, top, imageWidth, imageHeight, canvasRatio);
+            } else {
+                loadImage(id, () => {
+                    if (this.bangumis[i] === id) {
+                        this.renderCanvas();
+                    }
+                });
+            }
         }
     }
-    
-    
-    showOutput(imgURL){
-        this.outputImageEl.src = imgURL;
-        this.outputEl.setAttribute('data-show',true);
-        htmlEl.setAttribute('data-no-scroll',true);
+
+    drawCoverImage(el, left, top, imageWidth, imageHeight, canvasRatio) {
+        const { naturalWidth, naturalHeight } = el;
+        const originRatio = naturalWidth / naturalHeight;
+        let sw, sh, sx, sy;
+        if (originRatio < canvasRatio) {
+            sw = naturalWidth;
+            sh = (naturalWidth / imageWidth) * imageHeight;
+            sx = 0;
+            sy = (naturalHeight - sh) / 2;
+        } else {
+            sh = naturalHeight;
+            sw = (naturalHeight / imageHeight) * imageWidth;
+            sx = (naturalWidth - sw) / 2;
+            sy = 0;
+        }
+        this.ctx.drawImage(el, sx, sy, sw, sh, left, top, imageWidth, imageHeight);
     }
-    closeOutput(){
-        this.outputEl.setAttribute('data-show',false);
+
+    showOutput(imgURL) {
+        this.lastOutputUrl = imgURL;
+        this.outputImageEl.src = imgURL;
+        this.outputEl.setAttribute('data-show', true);
+        htmlEl.setAttribute('data-no-scroll', true);
+    }
+
+    closeOutput() {
+        this.outputEl.setAttribute('data-show', false);
         htmlEl.removeAttribute('data-no-scroll');
     }
-    
-    closeOverlays(){
+
+    closeOverlays() {
         this.hidePosterTitle();
-        if (this.searchBoxEl.dataset.show === 'true') this.closeSearchBox();
-        if (this.outputEl.dataset.show === 'true') this.closeOutput();
+        if (this.searchBoxEl?.dataset.show === 'true') this.closeSearchBox();
+        if (this.outputEl?.dataset.show === 'true') this.closeOutput();
+    }
+
+    destroy() {
+        this.closeOverlays();
+        window.removeEventListener('keydown', this.keydownHandler);
     }
 
     trackPosterTitle(id, { clientX, clientY }) {
@@ -566,13 +780,15 @@ export default class AnimeGrid {
             this.showPosterTitle(knownTitle);
         } else if (!samePoster) {
             this.posterTitleEl.hidden = true;
-            fetchAnimeTitle(id).then(title => {
-                if (!title) return;
-                gridTitles.set(id, title);
-                if (this.hoveredPoster?.id === id) this.showPosterTitle(title);
-            }).catch(() => {
-                // Leave the cover usable if the title is temporarily unavailable.
-            });
+            fetchAnimeTitle(id)
+                .then(title => {
+                    if (!title) return;
+                    gridTitles.set(id, title);
+                    if (this.hoveredPoster?.id === id) this.showPosterTitle(title);
+                })
+                .catch(() => {
+                    // Leave the cover usable if the title is temporarily unavailable.
+                });
         }
     }
 
@@ -583,36 +799,59 @@ export default class AnimeGrid {
         tooltip.hidden = false;
         const left = Math.max(8, Math.min(clientX + 12, window.innerWidth - tooltip.offsetWidth - 8));
         const below = clientY + 14;
-        const top = below + tooltip.offsetHeight + 8 <= window.innerHeight
-            ? below
-            : Math.max(8, clientY - tooltip.offsetHeight - 8);
+        const top =
+            below + tooltip.offsetHeight + 8 <= window.innerHeight
+                ? below
+                : Math.max(8, clientY - tooltip.offsetHeight - 8);
         tooltip.style.left = `${left}px`;
         tooltip.style.top = `${top}px`;
     }
 
     hidePosterTitle() {
         this.hoveredPoster = null;
-        this.posterTitleEl.hidden = true;
+        if (this.posterTitleEl) this.posterTitleEl.hidden = true;
     }
 
-    downloadImage(){
-        const fileName = `[动画盘点][${this.title}].jpg`;
-        const mime = 'image/jpeg';
-        const imgURL = this.canvas.toDataURL(mime, 0.92);
+    triggerDownloadOutput() {
+        if (!this.lastOutputUrl) return;
+        const safeTitle = (this.title || '动画格子').replace(/[\\/:*?"<>|]/g, '_');
+        const fileName = `[动画盘点][${safeTitle}].png`;
         const linkEl = document.createElement('a');
         linkEl.download = fileName;
-        linkEl.href = imgURL;
-        linkEl.dataset.downloadurl = [ mime, fileName, imgURL ].join(':');
+        linkEl.href = this.lastOutputUrl;
         document.body.appendChild(linkEl);
         linkEl.click();
         document.body.removeChild(linkEl);
-        new Image().src = `${APIURL}grid?ids=${this.getBangumiIdsText()}`;
-    
-       this.showOutput(imgURL);
+        showToast('已开始下载 PNG 图片', 'success');
     }
+
+    async copyOutputImage() {
+        if (!this.lastOutputUrl) return;
+        try {
+            const response = await fetch(this.lastOutputUrl);
+            const blob = await response.blob();
+            await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+            showToast('图片已复制到剪贴板', 'success');
+        } catch {
+            showToast('当前浏览器不支持复制图片，请点击下载', 'warning');
+        }
+    }
+
+    downloadImage() {
+        // Render clean export version (without hover outlines or empty '+' icons)
+        this.renderCanvas({ exportMode: true });
+        const imgURL = this.canvas.toDataURL('image/png');
+        this.renderCanvas({ exportMode: false });
+
+        this.lastOutputUrl = imgURL;
+        this.triggerDownloadOutput();
+        new Image().src = `${APIURL}grid?ids=${this.getBangumiIdsText()}`;
+        this.showOutput(imgURL);
+    }
+
     deleteExBangumis() {
-        while(this.bangumis.length > this.aninum) {
-            this.bangumis.pop()
+        while (this.bangumis.length > this.aninum) {
+            this.bangumis.pop();
         }
     }
 }
