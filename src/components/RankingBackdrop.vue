@@ -31,11 +31,11 @@ const props = defineProps({
   mode: { type: String, default: 'dynamic' },
 })
 
-const baseDurations = [146, 212, 168, 236, 188]
-const tilesPerStrip = 12
+// Full 58-poster loop durations (keeps ~12–16s per poster for the same calm speed).
+const baseDurations = [700, 920, 780, 980, 840]
+const rowStep = 12
 
 // All 58 intact 160x224 poster tiles inside public/ranking-posters.webp (1920x1120 = 12x5).
-// Rows 0, 2, 4 have 12 intact tiles (col 0..11); rows 1, 3 are offset by +0.5 col with 11 intact tiles (0.5..10.5).
 const allPosterTiles = []
 for (let r = 0; r < 5; r++) {
   const isHalfOffset = r === 1 || r === 3
@@ -45,8 +45,7 @@ for (let r = 0; r < 5; r++) {
   }
 }
 
-// Deterministic PRNG so each preset has a fixed, well-distributed poster order inside every strip.
-function buildPresetStrips(seed) {
+function buildPresetSequence(seed) {
   let state = seed >>> 0
   const rand = () => {
     state = (state * 1664525 + 1013904223) >>> 0
@@ -57,56 +56,22 @@ function buildPresetStrips(seed) {
     const j = Math.floor(rand() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]
   }
-  // Build 5 strips of 12 posters each (60 slots total, wrapping 2 non-adjacent tiles from the start).
-  const extended = [...pool, pool[3], pool[17]]
-  return Array.from({ length: 5 }, (_, rowIdx) =>
-    extended.slice(rowIdx * tilesPerStrip, (rowIdx + 1) * tilesPerStrip),
-  )
+  return pool
+}
+
+function rotateArray(list, offset) {
+  const n = list.length
+  const start = ((offset % n) + n) % n
+  return [...list.slice(start), ...list.slice(0, start)]
 }
 
 const backdropPresets = [
-  {
-    id: 'mix-a',
-    strips: buildPresetStrips(202601),
-    phases: [0.06, 0.41, 0.74, 0.22, 0.58, 0.89, 0.33],
-    flipDirection: false,
-    tilt: '-4deg',
-  },
-  {
-    id: 'mix-b',
-    strips: buildPresetStrips(202602),
-    phases: [0.31, 0.65, 0.14, 0.84, 0.47, 0.19, 0.72],
-    flipDirection: true,
-    tilt: '-3.2deg',
-  },
-  {
-    id: 'mix-c',
-    strips: buildPresetStrips(202603),
-    phases: [0.54, 0.18, 0.82, 0.39, 0.07, 0.68, 0.27],
-    flipDirection: false,
-    tilt: '3.5deg',
-  },
-  {
-    id: 'mix-d',
-    strips: buildPresetStrips(202604),
-    phases: [0.73, 0.28, 0.51, 0.05, 0.87, 0.41, 0.15],
-    flipDirection: true,
-    tilt: '-4.2deg',
-  },
-  {
-    id: 'mix-e',
-    strips: buildPresetStrips(202605),
-    phases: [0.19, 0.81, 0.37, 0.64, 0.11, 0.53, 0.92],
-    flipDirection: false,
-    tilt: '3deg',
-  },
-  {
-    id: 'mix-f',
-    strips: buildPresetStrips(202606),
-    phases: [0.45, 0.09, 0.63, 0.91, 0.34, 0.77, 0.21],
-    flipDirection: true,
-    tilt: '-3.6deg',
-  },
+  { id: 'loop-a', sequence: buildPresetSequence(202601), phaseOffset: 0.02, flipDirection: false, tilt: '-4deg' },
+  { id: 'loop-b', sequence: buildPresetSequence(202602), phaseOffset: 0.19, flipDirection: true, tilt: '-3.2deg' },
+  { id: 'loop-c', sequence: buildPresetSequence(202603), phaseOffset: 0.37, flipDirection: false, tilt: '3.5deg' },
+  { id: 'loop-d', sequence: buildPresetSequence(202604), phaseOffset: 0.54, flipDirection: true, tilt: '-4.2deg' },
+  { id: 'loop-e', sequence: buildPresetSequence(202605), phaseOffset: 0.71, flipDirection: false, tilt: '3deg' },
+  { id: 'loop-f', sequence: buildPresetSequence(202606), phaseOffset: 0.86, flipDirection: true, tilt: '-3.6deg' },
 ]
 
 function pickPreset() {
@@ -142,17 +107,15 @@ let observer
 
 const visibleRows = computed(() =>
   Array.from({ length: rowCount.value }, (_, zeroIdx) => {
-    const stripSlot = (zeroIdx + props.firstRow) % preset.strips.length
-    const cycle = Math.floor(zeroIdx / preset.strips.length)
-    const duration = baseDurations[stripSlot] + cycle * 11
-    const phase = preset.phases[zeroIdx % preset.phases.length]
-    const delay = -(phase * duration)
+    const logicalRow = zeroIdx + props.firstRow
+    const duration = baseDurations[logicalRow % baseDurations.length] + Math.floor(zeroIdx / baseDurations.length) * 40
     const isReverse = (zeroIdx % 2 === 1) !== preset.flipDirection
-    const strip = preset.strips[stripSlot]
+    // Each row starts where the previous row's initial 12-poster window ends, then loops through all 58 posters.
+    const rotated = rotateArray(preset.sequence, logicalRow * rowStep)
+    const delay = -(((preset.phaseOffset + zeroIdx * 0.03) % 1) * duration)
 
     return {
-      // Duplicate the 12-poster strip twice for a seamless infinite translateX(-50%) loop.
-      tiles: [...strip, ...strip],
+      tiles: [...rotated, ...rotated],
       style: {
         '--poster-duration': `${duration}s`,
         '--poster-delay': `${delay.toFixed(2)}s`,
@@ -170,7 +133,7 @@ function updateRowCount() {
   const rowHeight = firstStrip.getBoundingClientRect().height
   if (rowHeight > 0) {
     const needed = Math.ceil((window.innerHeight * 1.35) / rowHeight) + 2
-    rowCount.value = Math.max(5, Math.min(12, needed))
+    rowCount.value = Math.max(5, Math.min(10, needed))
   }
 }
 

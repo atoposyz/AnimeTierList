@@ -18,10 +18,9 @@
 }
 
 .ranking-backdrop {
-  --poster-strip-width: clamp(1440px, 140vw, 3360px);
   /* 1920 × 1120 雪碧图由 12 × 5 张 160 × 224 的海报组成。 */
-  --poster-tile-width: calc(var(--poster-strip-width) / 12);
-  --poster-row-height: calc(var(--poster-strip-width) * 224 / 1920);
+  --poster-tile-width: clamp(120px, 11.7vw, 240px);
+  --poster-row-height: calc(var(--poster-tile-width) * 224 / 160);
   position: fixed;
   z-index: -1;
   inset: 0;
@@ -52,7 +51,7 @@
 
 .ranking-poster-track {
   display: flex;
-  width: calc(var(--poster-strip-width) * 2);
+  width: max-content;
   height: 100%;
   will-change: transform;
 }
