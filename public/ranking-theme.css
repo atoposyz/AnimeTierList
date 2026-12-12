@@ -18,55 +18,118 @@
 }
 
 .ranking-backdrop {
-  --poster-strip-width: clamp(1080px, 128vw, 2688px);
-  /* 1920 × 1120 的海报拼图包含 5 条等高图带。 */
+  --poster-strip-width: clamp(1440px, 140vw, 3360px);
+  /* 1920 × 1120 雪碧图由 12 × 5 张 160 × 224 的海报组成。 */
+  --poster-tile-width: calc(var(--poster-strip-width) / 12);
   --poster-row-height: calc(var(--poster-strip-width) * 224 / 1920);
-  position: absolute;
+  position: fixed;
   z-index: -1;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  background: radial-gradient(circle at 18% 12%, #18293f 0%, #101927 52%, #0a101b 100%);
+}
+
+.ranking-poster-stage {
+  position: absolute;
+  inset: -14%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transform: rotate(var(--backdrop-tilt, -4deg)) scale(1.04);
+  filter: blur(1.3px) saturate(1.12) contrast(1.04);
+  will-change: transform;
+  transition: opacity 0.35s ease;
 }
 
 .ranking-poster-row {
   position: relative;
+  flex: none;
   height: var(--poster-row-height);
   overflow: hidden;
   content-visibility: auto;
 }
 
-.ranking-poster-row::before,
-.ranking-backdrop::after {
+.ranking-poster-track {
+  display: flex;
+  width: calc(var(--poster-strip-width) * 2);
+  height: 100%;
+  will-change: transform;
+}
+
+.ranking-poster-tile {
+  flex: none;
+  width: var(--poster-tile-width);
+  height: var(--poster-row-height);
+  background-image: url("./ranking-posters.webp");
+  background-size: calc(var(--poster-tile-width) * 12) calc(var(--poster-row-height) * 5);
+  background-position:
+    calc(var(--tile-col) * var(--poster-tile-width) * -1)
+    calc(var(--tile-row) * var(--poster-row-height) * -1);
+  background-repeat: no-repeat;
+}
+
+.ranking-backdrop-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(64% 52% at 14% 8%, rgb(45 168 196 / 26%), transparent 70%),
+    radial-gradient(54% 48% at 88% 14%, rgb(255 122 89 / 18%), transparent 72%),
+    radial-gradient(60% 50% at 50% 100%, rgb(35 111 134 / 18%), transparent 75%);
+  transition: opacity 0.4s ease, filter 0.4s ease;
+}
+
+.ranking-backdrop.is-grid-aura .ranking-backdrop-glow {
+  background:
+    radial-gradient(64% 52% at 16% 10%, rgb(56 152 214 / 25%), transparent 70%),
+    radial-gradient(54% 48% at 86% 14%, rgb(245 166 75 / 19%), transparent 72%),
+    radial-gradient(60% 50% at 50% 100%, rgb(41 96 155 / 18%), transparent 75%);
+}
+
+.ranking-backdrop-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    radial-gradient(110% 85% at 50% 28%, rgb(10 16 28 / 38%) 0%, rgb(8 13 24 / 72%) 68%, rgb(6 10 18 / 90%) 100%),
+    linear-gradient(180deg, rgb(10 16 28 / 28%) 0%, rgb(10 16 28 / 42%) 420px, rgb(8 13 24 / 68%) 100%);
+}
+
+.ranking-backdrop-vignette::after {
   position: absolute;
   inset: 0;
   content: "";
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.ranking-poster-row::before {
-  background: url("./ranking-posters.webp")
-    var(--ranking-poster-x, center) calc(var(--poster-offset) * var(--poster-row-height))
-    / var(--poster-strip-width) auto repeat-x;
+.ranking-backdrop.bg-mode-minimal .ranking-backdrop-glow {
+  opacity: 1;
 }
 
-.ranking-backdrop::after {
-  z-index: 1;
-  background: linear-gradient(180deg, rgb(10 16 28 / 56%), rgb(10 16 28 / 69%) 420px, rgb(10 16 28 / 82%) 1100px);
+.ranking-backdrop.bg-mode-minimal .ranking-backdrop-vignette {
+  background:
+    radial-gradient(110% 85% at 50% 24%, transparent 0%, rgb(6 10 18 / 55%) 100%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ranking-poster-row::before {
-    inset-inline-start: calc(-1 * var(--poster-strip-width));
-    animation: ranking-poster-flow var(--poster-duration) linear infinite;
+  .ranking-poster-track {
+    animation: ranking-poster-flow var(--poster-duration) linear var(--poster-delay, 0s) infinite;
+    animation-direction: var(--poster-direction, normal);
   }
 
-  .ranking-poster-row:nth-child(even)::before {
-    animation-direction: reverse;
+  .ranking-backdrop.bg-mode-static .ranking-poster-track {
+    animation-play-state: paused;
   }
 }
 
 @keyframes ranking-poster-flow {
+  from {
+    transform: translateX(0);
+  }
   to {
-    transform: translateX(var(--poster-strip-width));
+    transform: translateX(-50%);
   }
 }
 
@@ -181,10 +244,13 @@
 
 .ranking-surface {
   padding: clamp(14px, 2.4vw, 24px);
-  border: 1px solid rgb(255 255 255 / 85%);
+  border: 1px solid rgb(255 255 255 / 92%);
   border-radius: var(--ranking-radius);
   background: var(--ranking-panel);
-  box-shadow: 0 20px 50px rgb(8 14 25 / 34%);
+  box-shadow:
+    0 24px 60px rgb(6 10 18 / 44%),
+    0 0 0 1px rgb(255 255 255 / 14%),
+    inset 0 1px 0 rgb(255 255 255 / 95%);
 }
 
 .ranking-footer {

@@ -1,26 +1,47 @@
 <template>
   <div class="app-root">
-    <RankingBackdrop :first-row="route.meta.grid ? 1 : 0" />
+    <RankingBackdrop :first-row="route.meta.grid ? 1 : 0" :mode="backdropMode" />
     <header class="ranking-shell ranking-hero">
-      <nav class="ranking-nav" aria-label="动画排行工具">
-        <RouterLink :to="{ name: 'tier' }">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="4" rx="1" />
-            <rect x="3" y="10" width="18" height="4" rx="1" />
-            <rect x="3" y="16" width="18" height="4" rx="1" />
+      <div class="hero-top-bar">
+        <nav class="ranking-nav" aria-label="动画排行工具">
+          <RouterLink :to="{ name: 'tier' }">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="4" rx="1" />
+              <rect x="3" y="10" width="18" height="4" rx="1" />
+              <rect x="3" y="16" width="18" height="4" rx="1" />
+            </svg>
+            <span>动画分组</span>
+          </RouterLink>
+          <RouterLink :to="{ name: lastGridMode }" aria-current-value="location">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span>动画格子</span>
+          </RouterLink>
+        </nav>
+
+        <button
+          type="button"
+          class="bg-mode-btn"
+          :title="'切换背景：' + backdropModeLabel"
+          @click="cycleBackdropMode"
+        >
+          <svg v-if="backdropMode === 'dynamic'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3" />
           </svg>
-          <span>动画分组</span>
-        </RouterLink>
-        <RouterLink :to="{ name: lastGridMode }" aria-current-value="location">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <rect x="14" y="14" width="7" height="7" rx="1" />
+          <svg v-else-if="backdropMode === 'static'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" />
+            <rect x="14" y="4" width="4" height="16" />
           </svg>
-          <span>动画格子</span>
-        </RouterLink>
-      </nav>
+          <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+          </svg>
+          <span>{{ backdropModeLabel }}</span>
+        </button>
+      </div>
       <div class="ranking-hero-content">
         <div>
           <h1>{{ route.meta.title }}</h1>
@@ -61,11 +82,40 @@ import AppFooter from './components/Footer.vue'
 import RankingBackdrop from './components/RankingBackdrop.vue'
 import StorageConsent from './components/StorageConsent.vue'
 import ToastContainer from './components/ToastContainer.vue'
-import { openStorageSettings, storageSettingsOpen } from './utils/browserStorage.js'
+import { openStorageSettings, readBrowserData, saveBrowserData, storageAllowed, storageSettingsOpen } from './utils/browserStorage.js'
 import { store } from './utils/store.js'
 import { useTierStorage } from './utils/tierStorage.js'
 
 useTierStorage()
+
+const backdropModes = [
+  { id: 'dynamic', label: '动态背景' },
+  { id: 'static', label: '静态背景' },
+  { id: 'minimal', label: '纯净背景' },
+]
+const backdropModeKey = 'animetierlist:bg-mode:v1'
+
+function loadBackdropMode() {
+  const saved = readBrowserData(backdropModeKey)
+  return backdropModes.some(m => m.id === saved) ? saved : 'dynamic'
+}
+
+const backdropMode = ref(loadBackdropMode())
+const backdropModeLabel = computed(() => backdropModes.find(m => m.id === backdropMode.value)?.label || '动态背景')
+
+function cycleBackdropMode() {
+  const idx = backdropModes.findIndex(m => m.id === backdropMode.value)
+  const next = backdropModes[(idx + 1) % backdropModes.length].id
+  backdropMode.value = next
+  saveBrowserData(backdropModeKey, next)
+}
+
+watch(storageAllowed, allowed => {
+  if (allowed) {
+    const saved = readBrowserData(backdropModeKey)
+    if (backdropModes.some(m => m.id === saved)) backdropMode.value = saved
+  }
+})
 
 const route = useRoute()
 const lastGridMode = ref('favorites')
@@ -82,6 +132,38 @@ const tierCount = computed(() => Math.max(0, store.ranklist.length - 1))
 .app-root {
   min-height: 100vh;
   padding-bottom: 32px;
+}
+
+.hero-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bg-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 12px;
+  background: rgb(15 24 39 / 76%);
+  backdrop-filter: blur(12px);
+  color: #dde7f3;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgb(6 10 18 / 24%);
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.bg-mode-btn:hover {
+  color: #ffffff;
+  background: rgb(30 45 68 / 88%);
+  border-color: rgb(255 255 255 / 36%);
 }
 
 .header-stats {
