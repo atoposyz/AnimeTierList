@@ -8,7 +8,7 @@
         </div>
         <div class="beian">
             <a href="https://icp.gov.moe/?keyword=20240313" target="_blank" rel="noopener">
-                <img src="https://icp.gov.moe/favicon.ico" alt="">
+                <img src="https://icp.gov.moe/images/gov.svg" alt="">
                 萌ICP备20240313号
             </a>
             <span>|</span>
