@@ -3,10 +3,7 @@
     <div class="row-setting-box ui-shadow" @click.self="closeSearchBox">
         <div class="content-box" role="dialog" aria-modal="true" aria-labelledby="row-setting-title">
             <div class="box-header">
-                <div>
-                    <p>Row Settings</p>
-                    <h2 id="row-setting-title">编辑分级行</h2>
-                </div>
+                <h2 id="row-setting-title">编辑分级行</h2>
                 <button type="button" class="close-icon" @click="closeSearchBox" aria-label="关闭">×</button>
             </div>
 

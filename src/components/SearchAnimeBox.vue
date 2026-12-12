@@ -5,10 +5,7 @@
       <div class="search-shell">
         <header class="search-header">
           <div class="heading-row">
-            <div>
-              <h2 id="anime-search-title">添加动画</h2>
-              <p>可多选海报，确认后加入待排序区。</p>
-            </div>
+            <h2 id="anime-search-title">添加动画</h2>
             <button class="icon-button" type="button" aria-label="关闭" @click="dismiss">×</button>
           </div>
 
@@ -42,13 +39,17 @@
               @click="browseFilter ? showBrowse(browseFilter) : search(submittedQuery)">重试</button>
           </div>
           <div v-else class="result-grid" :class="{ 'popular-grid': !browseFilter && !submittedQuery }">
-            <button v-for="anime in results" :key="anime.id" class="poster-card" type="button"
+            <button v-for="(anime, idx) in visibleResults" :key="anime.id" class="poster-card" type="button"
               :aria-label="anime.title + (anime.year ? '（' + anime.year + '）' : '')"
               :aria-pressed="selected.has(anime.id)" :title="anime.title" @click="toggleSelection(anime)">
               <span class="poster-art">
                 <img v-if="(posterErrors.get(anime.id) || 0) < 2"
                   :src="posterErrors.get(anime.id) ? anime.coverUrl : anime.previewUrl"
-                  alt="" loading="lazy" decoding="async" @error="recordPosterError(anime.id)">
+                  alt=""
+                  :loading="idx < 8 ? 'eager' : 'lazy'"
+                  :fetchpriority="idx < 8 ? 'high' : undefined"
+                  decoding="async"
+                  @error="recordPosterError(anime.id)">
                 <span v-else class="poster-placeholder">暂无海报</span>
                 <span class="poster-add" aria-hidden="true">{{ selected.has(anime.id) ? '✓' : '+' }}</span>
               </span>
@@ -56,6 +57,11 @@
                 <span class="poster-title">{{ anime.title }}</span>
                 <span v-if="anime.year" class="poster-year">{{ anime.year }}</span>
               </span>
+            </button>
+          </div>
+          <div v-if="status === 'ready' && remainingCount > 0" class="load-more-wrap">
+            <button type="button" class="view-button load-more-btn" @click="loadMore">
+              加载更多（还有 {{ remainingCount }} 部）
             </button>
           </div>
         </div>
@@ -76,7 +82,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
-import { animeBrowseFilters, animeCoverUrl, animePreviewUrl, searchBangumiAnime } from '@/utils/animeApi.js'
+import {
+  animeBrowseFilters,
+  animeCoverUrl,
+  animePreviewUrl,
+  prefetchBrowseData,
+  searchBangumiAnime,
+} from '@/utils/animeApi.js'
 
 const emit = defineEmits(['closesearchbox'])
 // 参考番组计划 2026 年已播动画的在看与看过人数。
@@ -98,11 +110,20 @@ const resultsPane = ref(null)
 const query = ref('')
 const submittedQuery = ref('')
 const browseFilter = ref(null)
+const PAGE_BATCH = 24
 const results = ref(suggestions)
+const visibleLimit = ref(PAGE_BATCH)
 const status = ref('ready')
 const posterErrors = reactive(new Map())
 const selected = reactive(new Map())
 let activeRequest
+
+const visibleResults = computed(() => results.value.slice(0, visibleLimit.value))
+const remainingCount = computed(() => Math.max(0, results.value.length - visibleLimit.value))
+
+function loadMore() {
+  visibleLimit.value += PAGE_BATCH
+}
 
 const keyword = computed(() => query.value.trim())
 const searchingCurrentKeyword = computed(() => status.value === 'loading' && submittedQuery.value === keyword.value)
@@ -134,6 +155,7 @@ function recordPosterError(id) {
 
 function showResults(items) {
   posterErrors.clear()
+  visibleLimit.value = PAGE_BATCH
   results.value = items
   status.value = 'ready'
   if (resultsPane.value) resultsPane.value.scrollTop = 0
@@ -208,6 +230,7 @@ function confirmSelection() {
 
 onMounted(() => {
   dialog.value.showModal()
+  prefetchBrowseData()
   if (!window.matchMedia('(pointer: coarse)').matches) searchInput.value?.focus()
 })
 onDeactivated(dismiss)
@@ -475,7 +498,25 @@ onBeforeUnmount(() => {
   display: grid;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  background: #e7edf3;
+  background: linear-gradient(110deg, #e7edf3 8%, #f3f6fa 18%, #e7edf3 33%);
+  background-size: 200% 100%;
+  animation: poster-shimmer 1.3s linear infinite;
+}
+
+@keyframes poster-shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.load-more-btn {
+  min-width: 200px;
 }
 
 .poster-art img {

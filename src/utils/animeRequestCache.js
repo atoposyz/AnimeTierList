@@ -6,12 +6,15 @@ const entryLimit = 64
 const pending = new Map()
 let memory = new Map()
 
-watch(storageChoice, choice => {
-  if (choice === 'deny') {
-    memory.clear()
-    removeBrowserData(storageKey)
-  }
-}, { immediate: true, flush: 'sync' })
+watch(
+  storageChoice,
+  choice => {
+    if (choice === 'deny') {
+      removeBrowserData(storageKey)
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
 
 function isFresh(entry, now) {
   return Number.isFinite(entry?.expiresAt) && entry.expiresAt > now && Array.isArray(entry.items)
@@ -26,7 +29,17 @@ function readStorage(now) {
   }
 }
 
+function saveMemory(key, items, maxAge) {
+  const now = Date.now()
+  memory.delete(key)
+  memory.set(key, { expiresAt: now + maxAge, items })
+  if (memory.size > entryLimit) {
+    memory = new Map(Array.from(memory).slice(-entryLimit))
+  }
+}
+
 function saveResults(key, items, maxAge) {
+  saveMemory(key, items, maxAge)
   if (!storageAllowed.value) return
   const now = Date.now()
   const entries = readStorage(now)
@@ -43,20 +56,27 @@ function saveResults(key, items, maxAge) {
 }
 
 export async function cachedAnimeList(key, maxAge, load) {
-  if (storageAllowed.value) {
-    const now = Date.now()
-    const entry = memory.get(key)
-    if (isFresh(entry, now)) return entry.items
+  const now = Date.now()
+  const memEntry = memory.get(key)
+  if (isFresh(memEntry, now)) return memEntry.items
 
+  if (storageAllowed.value) {
     const saved = readStorage(now).get(key)
-    if (saved) return saved.items
+    if (saved) {
+      memory.set(key, saved)
+      return saved.items
+    }
   }
+
   if (pending.has(key)) return pending.get(key)
 
-  const request = Promise.resolve().then(load).then(items => {
-    saveResults(key, items, maxAge)
-    return items
-  }).finally(() => pending.delete(key))
+  const request = Promise.resolve()
+    .then(load)
+    .then(items => {
+      saveResults(key, items, maxAge)
+      return items
+    })
+    .finally(() => pending.delete(key))
   pending.set(key, request)
   return request
 }

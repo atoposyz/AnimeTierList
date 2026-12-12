@@ -80,16 +80,16 @@
       </div>
 
       <div v-if="swapMode" class="swap-banner" role="status">
-        <span v-if="swapSourceLabel">已选中「<strong>{{ swapSourceLabel }}</strong>」，请点击另一个格子完成交换（再次点击可取消）。</span>
-        <span v-else>交换模式已开启：依次点击两个格子即可互换动画位置。</span>
+        <span v-if="swapSourceLabel">已选「<strong>{{ swapSourceLabel }}</strong>」，点另一格交换</span>
+        <span v-else>点击两个格子互换位置</span>
       </div>
     </section>
 
     <section v-if="mode === 'custom'" class="custom-panel">
       <div class="custom-panel-head">
-        <div>
-          <strong>自定义格子标签</strong>
-          <span>当前 {{ tags.length }} 个标签，点击标签可移除</span>
+        <div class="custom-panel-title">
+          <strong>自定义标签</strong>
+          <span class="custom-count">{{ tags.length }}</span>
         </div>
         <button
           class="grid-ctrl-btn"

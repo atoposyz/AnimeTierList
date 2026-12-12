@@ -39,9 +39,6 @@
                 </component>
             </template>
         </draggable>
-        <span v-if="!posters.length && index > 0" class="empty-row-hint" aria-hidden="true">
-            拖拽动画到这里
-        </span>
     </div>
 </template>
 

@@ -107,7 +107,6 @@
 					<button type="button" class="close-btn" @click="closeCodeShare" aria-label="关闭">×</button>
 				</div>
 				<div class="modal-body">
-					<p class="modal-hint">复制下面的分享码发给朋友，对方在“导入分享码”中粘贴即可恢复榜单。</p>
 					<textarea class="share-code-textarea" readonly :value="shareCode" @focus="$event.target.select()"></textarea>
 					<button type="button" class="btn btn-primary modal-action" @click="copyShareCode">复制分享码</button>
 				</div>
@@ -121,8 +120,7 @@
 					<button type="button" class="close-btn" @click="closeCodeImport" aria-label="关闭">×</button>
 				</div>
 				<div class="modal-body">
-					<p class="modal-hint">粘贴别人分享的代码，导入后会替换当前榜单数据。</p>
-					<textarea v-model="importCodeInput" class="import-code-textarea" placeholder="在这里粘贴分享码"></textarea>
+					<textarea v-model="importCodeInput" class="import-code-textarea" placeholder="粘贴分享码"></textarea>
 					<button type="button" class="btn btn-primary modal-action" @click="decodeCodeToData">导入数据</button>
 				</div>
 			</div>
@@ -137,7 +135,6 @@
 				<div class="export-preview-frame">
 					<img :src="exportedImageUrl" alt="导出的动画分组榜单">
 				</div>
-				<p class="modal-hint export-tip">手机端如无法直接下载，可长按上方图片保存。</p>
 				<div class="export-modal-actions">
 					<button type="button" class="btn btn-soft" @click="copyExportedImage">复制图片</button>
 					<button type="button" class="btn btn-primary" @click="downloadExportedImage">下载 PNG</button>
@@ -193,8 +190,7 @@
 						<h2>待排序动画</h2>
 						<span class="pool-badge">{{ poolPosters.length }}</span>
 					</div>
-					<span v-if="editingPool" class="pool-sub" role="status">已选 {{ selectedPoolCount }} 张，点击海报勾选</span>
-					<span v-else class="pool-sub">搜索或上传本地海报，拖拽到上方分级行中。</span>
+					<span v-if="editingPool" class="pool-sub" role="status">已选 {{ selectedPoolCount }} 张</span>
 				</div>
 				<div class="pool-actions">
 					<template v-if="editingPool">

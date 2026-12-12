@@ -4,6 +4,7 @@ import {
     animeDisplayCoverUrl,
     animePreviewUrl,
     fetchAnimeTitle,
+    prefetchBrowseData,
     searchBangumiAnime,
 } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
@@ -131,11 +132,14 @@ export default class AnimeGrid {
         this.searchHeadingEl = el.querySelector('.grid-modal-title');
         this.formEl = el.querySelector('form');
         this.searchInputEl = this.formEl.querySelector('input');
+        this.animeListScrollEl = el.querySelector('.anime-list-scroll');
         this.animeListEl = el.querySelector('.anime-list');
         this.browseButtons = el.querySelectorAll('[data-anime-browse]');
         this.searchStatusEl = el.querySelector('.grid-search-status');
         this.searchRetryEl = el.querySelector('.grid-search-retry');
         this.posterTitleEl = el.querySelector('.grid-poster-title');
+        this.allAnimes = [];
+        this.renderedCount = 0;
 
         this.animeListEl.onclick = e => {
             const item = e.target.closest('.anime-item');
@@ -338,7 +342,9 @@ export default class AnimeGrid {
         </div>
         <p class="grid-search-status" role="status" hidden></p>
         <button class="ui-btn grid-search-retry" type="button" hidden>重试</button>
-        <div class="anime-list"></div>
+        <div class="anime-list-scroll">
+            <div class="anime-list"></div>
+        </div>
         <div class="foot grid-modal-foot">
             <button type="button" class="ui-btn" action="setInputText">填入搜索框文字</button>
             <button type="button" class="ui-btn danger-soft" action="setNull">清空此格</button>
@@ -355,7 +361,6 @@ export default class AnimeGrid {
         <div class="output-img-wrap">
             <img alt="生成的动画格子图">
         </div>
-        <p class="output-tip">手机端如无法自动下载，请长按上方图片保存。</p>
         <div class="foot output-foot">
             <button type="button" class="ui-btn" action="copyOutputImage">复制图片</button>
             <button type="button" class="ui-btn current" action="triggerDownloadOutput">重新下载</button>
@@ -407,6 +412,7 @@ export default class AnimeGrid {
 
         const value = this.bangumis[index] || '';
         this.searchInputEl.value = !/^\d+$/.test(value) ? value : '';
+        prefetchBrowseData();
         this.showSuggestions();
         if (!window.matchMedia('(pointer: coarse)').matches) {
             this.searchInputEl.focus();
@@ -455,7 +461,7 @@ export default class AnimeGrid {
         this.setBrowseFilter(null);
         this.searchRetryEl.hidden = true;
         this.searchRetryEl.onclick = null;
-        this.setSearchStatus('2026 热门推荐 · 点击海报即可填入');
+        this.setSearchStatus('2026 热门推荐');
         this.resetAnimeList(gridSuggestions);
     }
 
@@ -509,7 +515,23 @@ export default class AnimeGrid {
     }
 
     resetAnimeList(animes) {
-        const items = animes.map(anime => {
+        this.allAnimes = animes;
+        this.renderedCount = 0;
+        this.animeListEl.replaceChildren();
+        this.appendAnimeBatch(24);
+        if (this.animeListScrollEl) this.animeListScrollEl.scrollTop = 0;
+    }
+
+    appendAnimeBatch(batchSize = 24) {
+        const existingMore = this.animeListEl.querySelector('.grid-load-more-wrap');
+        if (existingMore) existingMore.remove();
+
+        const start = this.renderedCount;
+        const slice = this.allAnimes.slice(start, start + batchSize);
+        if (!slice.length) return;
+
+        const items = slice.map((anime, idx) => {
+            const globalIndex = start + idx;
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'anime-item';
@@ -529,7 +551,9 @@ export default class AnimeGrid {
                 { once: true },
             );
             cover.alt = '';
-            cover.loading = 'lazy';
+            cover.loading = globalIndex < 8 ? 'eager' : 'lazy';
+            if (globalIndex < 8) cover.setAttribute('fetchpriority', 'high');
+            cover.decoding = 'async';
             art.append(cover);
 
             const title = document.createElement('span');
@@ -539,8 +563,22 @@ export default class AnimeGrid {
             item.append(art, title);
             return item;
         });
-        this.animeListEl.replaceChildren(...items);
-        this.animeListEl.scrollTop = 0;
+
+        this.animeListEl.append(...items);
+        this.renderedCount += slice.length;
+
+        const remaining = this.allAnimes.length - this.renderedCount;
+        if (remaining > 0) {
+            const wrap = document.createElement('div');
+            wrap.className = 'grid-load-more-wrap';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ui-btn grid-load-more-btn';
+            btn.textContent = `加载更多（还有 ${remaining} 部）`;
+            btn.onclick = () => this.appendAnimeBatch(24);
+            wrap.append(btn);
+            this.animeListEl.append(wrap);
+        }
     }
 
     renderCanvas({ exportMode = false } = {}) {

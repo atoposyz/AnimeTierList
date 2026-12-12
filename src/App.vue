@@ -24,7 +24,6 @@
       <div class="ranking-hero-content">
         <div>
           <h1>{{ route.meta.title }}</h1>
-          <p>{{ route.meta.description }}</p>
         </div>
         <div v-if="!route.meta.grid" class="header-stats">
           <span class="stat-pill">

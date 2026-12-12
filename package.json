@@ -11,6 +11,7 @@
     "test:unit": "vitest",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
     "format": "prettier --write src/",
+    "update:browse-data": "node scripts/generate-browse-data.mjs",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },
