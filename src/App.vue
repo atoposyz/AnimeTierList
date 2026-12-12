@@ -5,20 +5,11 @@
       <div class="hero-top-bar">
         <nav class="ranking-nav" aria-label="动画排行工具">
           <RouterLink :to="{ name: 'tier' }">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="4" rx="1" />
-              <rect x="3" y="10" width="18" height="4" rx="1" />
-              <rect x="3" y="16" width="18" height="4" rx="1" />
-            </svg>
+            <ToolIcon name="tier" :size="18" />
             <span>动画分组</span>
           </RouterLink>
           <RouterLink :to="{ name: lastGridMode }" aria-current-value="location">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="7" height="7" rx="1" />
-            </svg>
+            <ToolIcon name="grid" :size="18" />
             <span>动画格子</span>
           </RouterLink>
         </nav>
@@ -43,7 +34,10 @@
         </button>
       </div>
       <div class="ranking-hero-content">
-        <div>
+        <div class="hero-title-group">
+          <span class="hero-icon-badge" aria-hidden="true">
+            <ToolIcon :name="route.meta.grid ? 'grid' : 'tier'" :size="28" />
+          </span>
           <h1>{{ route.meta.title }}</h1>
         </div>
         <div v-if="!route.meta.grid" class="header-stats">
@@ -72,6 +66,7 @@
     <AppFooter @storage-settings="openStorageSettings" />
     <StorageConsent v-if="storageSettingsOpen" />
     <ToastContainer />
+    <PosterTooltip />
   </div>
 </template>
 
@@ -79,9 +74,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppFooter from './components/Footer.vue'
+import PosterTooltip from './components/PosterTooltip.vue'
 import RankingBackdrop from './components/RankingBackdrop.vue'
 import StorageConsent from './components/StorageConsent.vue'
 import ToastContainer from './components/ToastContainer.vue'
+import ToolIcon from './components/ToolIcon.vue'
 import { openStorageSettings, readBrowserData, saveBrowserData, storageAllowed, storageSettingsOpen } from './utils/browserStorage.js'
 import { store } from './utils/store.js'
 import { useTierStorage } from './utils/tierStorage.js'
@@ -140,6 +137,28 @@ const tierCount = computed(() => Math.max(0, store.ranklist.length - 1))
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.hero-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hero-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  background: rgb(15 24 39 / 76%);
+  backdrop-filter: blur(12px);
+  color: #f8fafc;
+  box-shadow:
+    0 10px 26px rgb(6 10 18 / 32%),
+    inset 0 1px 0 rgb(255 255 255 / 18%);
 }
 
 .bg-mode-btn {

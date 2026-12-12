@@ -19,10 +19,12 @@
                     class="image-item"
                     :class="{ 'is-selectable': selectable, 'is-compact': store.compactMode }"
                     :type="selectable ? 'button' : undefined"
-                    :title="element.title || undefined"
                     :aria-label="selectable ? '第 ' + (itemIndex + 1) + ' 张待排序海报' : undefined"
                     :aria-pressed="selectable ? selectedPosters.has(element) : undefined"
-                    @pointerenter="$event.pointerType !== 'touch' && loadPosterTitle(element)"
+                    @pointerenter="onPosterEnter(element, $event)"
+                    @pointermove="onPosterMove(element, $event)"
+                    @pointerleave="onPosterLeave(element)"
+                    @pointerdown="onPosterLeave(element)"
                     @focus="loadPosterTitle(element)"
                     @click="selectable && $emit('toggle-selection', element)"
                 >
@@ -46,6 +48,12 @@
 import draggable from 'vuedraggable';
 import { store } from '@/utils/store.js';
 import { animeCoverSubjectId, fetchAnimeTitle, upgradeAnimeCover } from '@/utils/animeApi.js';
+import {
+    hidePosterTooltip,
+    showPosterTooltip,
+    updatePosterTooltipPosition,
+    updatePosterTooltipText,
+} from '@/utils/posterTooltip.js';
 
 const posterKeys = new WeakMap();
 let nextPosterKey = 0;
@@ -84,8 +92,23 @@ export default {
     mounted() {
         if (this.store.showTitles) this.preloadTitles();
     },
+    beforeUnmount() {
+        hidePosterTooltip();
+    },
     methods: {
         upgradeAnimeCover,
+        onPosterEnter(poster, event) {
+            if (event.pointerType === 'touch') return;
+            showPosterTooltip(poster, poster.title, event.clientX, event.clientY);
+            if (!poster.title) this.loadPosterTitle(poster);
+        },
+        onPosterMove(poster, event) {
+            if (event.pointerType === 'touch') return;
+            updatePosterTooltipPosition(poster, poster.title, event.clientX, event.clientY);
+        },
+        onPosterLeave(poster) {
+            hidePosterTooltip(poster);
+        },
         preloadTitles() {
             for (const poster of this.posters) {
                 if (!poster.title) this.loadPosterTitle(poster);
@@ -97,7 +120,10 @@ export default {
             if (!id) return;
             try {
                 const title = await fetchAnimeTitle(id);
-                if (title && !poster.title) poster.title = title;
+                if (title && !poster.title) {
+                    poster.title = title;
+                    updatePosterTooltipText(poster, title);
+                }
             } catch {
                 // A failed title lookup should not affect the poster or sorting.
             }
