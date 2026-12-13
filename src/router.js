@@ -61,10 +61,26 @@ const router = createRouter({
   },
 })
 
+function updateFavicon(isGrid) {
+  const base = import.meta.env.BASE_URL || '/'
+  const href = `${base.endsWith('/') ? base : base + '/'}${isGrid ? 'favicon-grid.svg' : 'favicon-tier.svg'}`
+  let link = document.querySelector('link[rel="icon"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'icon'
+    document.head.appendChild(link)
+  }
+  link.type = 'image/svg+xml'
+  if (link.getAttribute('href') !== href) {
+    link.setAttribute('href', href)
+  }
+}
+
 router.afterEach((to, from, failure) => {
   if (failure) return
   document.title = to.meta.title
   document.body.classList.toggle('grid-mode', Boolean(to.meta.grid))
+  updateFavicon(Boolean(to.meta.grid))
 })
 
 export default router
