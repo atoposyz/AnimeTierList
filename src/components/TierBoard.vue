@@ -132,7 +132,25 @@
 					<h2 id="export-modal-title">榜单图片已生成</h2>
 					<button type="button" class="close-btn" @click="closeExportPreview" aria-label="关闭">×</button>
 				</div>
-				<div class="export-preview-frame">
+				<div class="export-theme-bar" role="group" aria-label="导出图片风格">
+					<button
+						v-for="theme in exportThemeList"
+						:key="theme.id"
+						type="button"
+						class="export-theme-pill"
+						:class="{ active: exportTheme === theme.id }"
+						:aria-pressed="exportTheme === theme.id"
+						:disabled="exportingImage"
+						@click="switchExportTheme(theme.id)"
+					>
+						<span
+							class="export-theme-swatch"
+							:style="{ backgroundColor: theme.bg, borderColor: theme.rowBorder }"
+						></span>
+						<span>{{ theme.label }}</span>
+					</button>
+				</div>
+				<div class="export-preview-frame" :class="{ 'is-dark-preview': exportTheme === 'dark' }">
 					<img :src="exportedImageUrl" alt="导出的动画分组榜单">
 				</div>
 				<div class="export-modal-actions">
@@ -271,6 +289,42 @@ function readImageAsCompactDataUrl(file, maxWidth = 260) {
 	});
 }
 
+const EXPORT_THEMES = {
+	light: {
+		id: 'light',
+		label: '简约白',
+		bg: '#ffffff',
+		rowBg: '#f9fbfd',
+		rowAltBg: '#f4f7fa',
+		rowBorder: '#e2e8f0',
+		title: '#192638',
+		muted: '#5b6b7f',
+		watermark: '#94a3b8',
+	},
+	warm: {
+		id: 'warm',
+		label: '暖纸感',
+		bg: '#fbf7ef',
+		rowBg: '#f6f0e4',
+		rowAltBg: '#f1e9da',
+		rowBorder: '#e2d6c3',
+		title: '#2c2319',
+		muted: '#6e5e4b',
+		watermark: '#9a8b76',
+	},
+	dark: {
+		id: 'dark',
+		label: '暗夜画廊',
+		bg: '#121926',
+		rowBg: '#192336',
+		rowAltBg: '#1e2a40',
+		rowBorder: '#2a3952',
+		title: '#f8fafc',
+		muted: '#94a3b8',
+		watermark: '#64748b',
+	},
+};
+
 export default {
 	components: {
 		ImageRankTable,
@@ -296,7 +350,12 @@ export default {
 			clearTimer: null,
 			exportingImage: false,
 			exportedImageUrl: '',
+			exportTheme: 'light',
+			exportThemeList: Object.values(EXPORT_THEMES),
 		};
+	},
+	created() {
+		this.imageDataCache = new Map();
 	},
 	computed: {
 		poolPosters() {
@@ -411,9 +470,16 @@ export default {
 		handleclosesearchbox() {
 			this.ifsearch = false;
 		},
-		async captureimg() {
+		switchExportTheme(themeId) {
+			if (!EXPORT_THEMES[themeId] || this.exportingImage || this.exportTheme === themeId) return;
+			this.exportTheme = themeId;
+			this.captureimg(themeId);
+		},
+		async captureimg(themeId = this.exportTheme) {
 			const element = this.$refs.imageRankTable;
 			if (!element || this.exportingImage) return;
+			const theme = EXPORT_THEMES[themeId] || EXPORT_THEMES.light;
+			const isInitialOpen = !this.exportedImageUrl;
 			this.exportingImage = true;
 
 			if (document.fonts && document.fonts.ready) {
@@ -428,17 +494,44 @@ export default {
 				left: '-10000px',
 				width: element.offsetWidth + 'px',
 				zIndex: '-1',
-				background: '#ffffff',
+				background: theme.bg,
 			});
 			container.appendChild(clone);
 			document.body.appendChild(container);
 
 			try {
+				Object.assign(clone.style, {
+					background: theme.bg,
+					border: 'none',
+					borderRadius: '0',
+					boxShadow: 'none',
+					padding: '28px 32px 20px',
+				});
+
+				const tableHeading = clone.querySelector('.table-heading');
+				if (tableHeading) {
+					tableHeading.style.marginBottom = '16px';
+				}
+
 				clone.querySelectorAll('.row-controls, .settings, .empty-row-hint, .tier-count, .add-tier-row').forEach(el => {
 					el.style.display = 'none';
 				});
-				clone.querySelectorAll('.image-rank-row').forEach(row => {
-					row.style.gridTemplateColumns = '132px 1fr';
+
+				clone.querySelectorAll('.image-rank-row').forEach((row, idx) => {
+					Object.assign(row.style, {
+						gridTemplateColumns: '132px 1fr',
+						background: idx % 2 === 0 ? theme.rowBg : theme.rowAltBg,
+						borderColor: theme.rowBorder,
+						boxShadow: 'none',
+						marginBottom: '8px',
+					});
+				});
+
+				clone.querySelectorAll('.image-list').forEach(list => {
+					if (!list.children.length) {
+						list.style.border = 'none';
+						list.style.background = 'transparent';
+					}
 				});
 
 				const titleInput = clone.querySelector('.board-title-input');
@@ -447,30 +540,66 @@ export default {
 					heading.textContent = this.store.boardTitle?.trim() || '动画分组';
 					Object.assign(heading.style, {
 						margin: '0',
-						color: '#1f2937',
-						fontSize: '24px',
+						color: theme.title,
+						fontSize: '26px',
 						fontWeight: '800',
-						lineHeight: '1.3',
+						lineHeight: '1.28',
+						letterSpacing: '-0.01em',
 					});
 					titleInput.replaceWith(heading);
 				}
 
-				const writerInput = clone.querySelector('.writer input');
-				if (writerInput) {
-					const span = document.createElement('span');
-					span.textContent = this.store.writerName?.trim() || '';
-					Object.assign(span.style, {
-						color: '#1f2937',
-						fontWeight: '700',
-						fontSize: '15px',
-					});
-					writerInput.replaceWith(span);
+				const writerEl = clone.querySelector('.writer');
+				const writerName = this.store.writerName?.trim() || '';
+				if (writerEl) {
+					if (!this.iwriter || !writerName) {
+						writerEl.style.display = 'none';
+					} else {
+						writerEl.style.display = 'flex';
+						writerEl.style.color = theme.muted;
+						const writerInput = writerEl.querySelector('input');
+						if (writerInput) {
+							const span = document.createElement('span');
+							span.textContent = writerName;
+							Object.assign(span.style, {
+								color: theme.title,
+								fontWeight: '700',
+								fontSize: '15px',
+							});
+							writerInput.replaceWith(span);
+						}
+					}
 				}
+
+				const footer = document.createElement('div');
+				Object.assign(footer.style, {
+					marginTop: '14px',
+					display: 'flex',
+					justifyContent: 'space-between',
+					alignItems: 'center',
+					fontSize: '11px',
+					fontWeight: '500',
+					color: theme.watermark,
+				});
+				const now = new Date();
+				const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+				const leftMark = document.createElement('span');
+				leftMark.textContent = '动画信息来自番组计划';
+				const rightMark = document.createElement('span');
+				rightMark.textContent = dateStr;
+				footer.append(leftMark, rightMark);
+				clone.appendChild(footer);
 
 				const images = clone.querySelectorAll('img');
 				const tasks = Array.from(images).map(async img => {
 					const src = img.src;
 					if (!src || src.startsWith('data:')) return;
+					const cached = this.imageDataCache.get(src);
+					if (cached) {
+						img.removeAttribute('srcset');
+						img.src = cached;
+						return;
+					}
 					try {
 						img.removeAttribute('srcset');
 						img.setAttribute('loading', 'eager');
@@ -485,6 +614,7 @@ export default {
 							reader.onerror = reject;
 							reader.readAsDataURL(blob);
 						});
+						this.imageDataCache.set(src, base64Url);
 						img.src = base64Url;
 					} catch (err) {
 						console.warn('图片转为 Base64 失败，将尝试使用原链接:', src, err);
@@ -494,14 +624,16 @@ export default {
 				await Promise.all(tasks);
 
 				const dataUrl = await toPng(clone, {
-					backgroundColor: '#ffffff',
+					backgroundColor: theme.bg,
 					pixelRatio: Math.min(2, window.devicePixelRatio || 2),
 					skipAutoScale: true,
 					cacheBust: true,
 				});
 
 				this.exportedImageUrl = dataUrl;
-				showToast('图片已生成，可预览、下载或复制', 'success');
+				if (isInitialOpen) {
+					showToast('图片已生成，可预览、下载或复制', 'success');
+				}
 			} catch (e) {
 				console.error('导出图片失败:', e);
 				showToast('导出失败：请检查网络或图片跨域设置', 'error', 4000);
@@ -980,6 +1112,54 @@ export default {
 	width: min(760px, 100%);
 }
 
+.export-theme-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.export-theme-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+	padding: 0 12px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 999px;
+	background: #ffffff;
+	color: #425268;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.export-theme-pill:hover:not(:disabled) {
+	background: #f2f7f9;
+	border-color: rgba(35, 111, 134, 0.35);
+}
+
+.export-theme-pill.active {
+	border-color: var(--ranking-accent);
+	background: #e3f3f6;
+	color: var(--ranking-accent-hover);
+}
+
+.export-theme-pill:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.export-theme-swatch {
+	width: 13px;
+	height: 13px;
+	border-radius: 50%;
+	border: 1.5px solid #cbd5e1;
+	flex: none;
+}
+
 .export-preview-frame {
 	padding: 10px;
 	border: 1px solid var(--ranking-line);
@@ -987,13 +1167,19 @@ export default {
 	background: #f8fafc;
 	max-height: 58dvh;
 	overflow: auto;
+	transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.export-preview-frame.is-dark-preview {
+	background: #0b111c;
+	border-color: #1e293b;
 }
 
 .export-preview-frame img {
 	display: block;
 	width: 100%;
 	height: auto;
-	border-radius: 6px;
+	border-radius: 8px;
 }
 
 .export-tip {
