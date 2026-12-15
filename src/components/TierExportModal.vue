@@ -234,6 +234,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import { animeCoverSubjectId, animeCoverUrl, upgradeAnimeCover } from '@/utils/animeApi.js'
+import { readBrowserData, saveBrowserData } from '@/utils/browserStorage.js'
 import {
   computeExportFingerprint,
   getCachedExport,
@@ -302,9 +303,21 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 
+const EXPORT_PREFS_KEY = 'animetierlist:export-prefs:v1'
+
+function loadExportPrefs() {
+  try {
+    const raw = readBrowserData(EXPORT_PREFS_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
+
+const savedPrefs = loadExportPrefs()
 const activeTab = ref(['image', 'report', 'text'].includes(props.initialTab) ? props.initialTab : 'image')
-const exportTheme = ref('light')
-const exportLayout = ref('standard')
+const exportTheme = ref(EXPORT_THEMES[savedPrefs?.theme] ? savedPrefs.theme : 'light')
+const exportLayout = ref(savedPrefs?.layout === 'mobile' ? 'mobile' : 'standard')
 const exportHideEmpty = ref(true)
 const exportShowStats = ref(true)
 const exportShowTitles = ref(Boolean(store.showTitles))
@@ -365,15 +378,27 @@ function switchTab(tab) {
   }
 }
 
+function saveExportPrefs() {
+  saveBrowserData(
+    EXPORT_PREFS_KEY,
+    JSON.stringify({
+      theme: exportTheme.value,
+      layout: exportLayout.value,
+    }),
+  )
+}
+
 function selectTheme(id) {
   if (!EXPORT_THEMES[id] || exportTheme.value === id) return
   exportTheme.value = id
+  saveExportPrefs()
   scheduleRender()
 }
 
 function selectLayout(mode) {
   if (exportLayout.value === mode) return
   exportLayout.value = mode
+  saveExportPrefs()
   scheduleRender()
 }
 

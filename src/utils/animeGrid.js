@@ -1,4 +1,5 @@
 import {
+    BROWSE_YEARS,
     animeBrowseFilters,
     animeCoverSubjectId,
     animeCoverUrl as getCoverURLById,
@@ -6,6 +7,7 @@ import {
     animePreviewUrl,
     fetchAnimeSubject,
     fetchAnimeTitle,
+    getAnimeBrowseFilters,
     parseBangumiSubjectId,
     prefetchBrowseData,
     searchBangumiAnime,
@@ -92,6 +94,22 @@ export const GRID_THEMES = {
         watermark: '#64748b',
         accent: '#38bdf8',
     },
+    twilight: {
+        id: 'twilight',
+        label: '星夜画报',
+        bg: '#151e34',
+        bgGradient: ['#131c31', '#1b2645', '#101829'],
+        emptyBg: '#1d2945',
+        emptyPlus: '#4b618c',
+        labelBg: '#202d4c',
+        border: '#3e5480',
+        innerBorder: '#2d3f63',
+        title: '#f1f5f9',
+        labelText: '#e2e8f0',
+        textCell: '#f8fafc',
+        watermark: '#818cf8',
+        accent: '#60a5fa',
+    },
 };
 
 export default class AnimeGrid {
@@ -125,6 +143,8 @@ export default class AnimeGrid {
         this.swapMode = false;
         this.swapSource = null;
         this.hoveredCellIndex = null;
+        this.history = [];
+        this.browseYear = BROWSE_YEARS[0];
 
         if (!initialBangumis) this.restoreBangumis();
         this.deleteExBangumis();
@@ -138,12 +158,23 @@ export default class AnimeGrid {
         this.searchInputEl = this.formEl.querySelector('input');
         this.animeListScrollEl = el.querySelector('.anime-list-scroll');
         this.animeListEl = el.querySelector('.anime-list');
+        this.browseFiltersEl = el.querySelector('.grid-browse-filters');
+        this.browseYearEl = el.querySelector('.grid-year-select');
         this.browseButtons = el.querySelectorAll('[data-anime-browse]');
         this.searchStatusEl = el.querySelector('.grid-search-status');
         this.searchRetryEl = el.querySelector('.grid-search-retry');
         this.posterTitleEl = el.querySelector('.grid-poster-title');
         this.allAnimes = [];
         this.renderedCount = 0;
+
+        if (this.browseYearEl) {
+            this.browseYearEl.onchange = () => {
+                this.browseYear = Number(this.browseYearEl.value) || BROWSE_YEARS[0];
+                const activeId = this.browseFilter?.id && this.browseFilter.id !== 'my-tier' ? this.browseFilter.id : 'popular';
+                this.renderBrowseFilters();
+                this.showBrowse(activeId);
+            };
+        }
 
         this.animeListEl.onclick = e => {
             const item = e.target.closest('.anime-item');
@@ -273,7 +304,37 @@ export default class AnimeGrid {
             swapMode: this.swapMode,
             swapSource: this.swapSource,
             swapSourceLabel: this.swapSource !== null ? this.types[this.swapSource] : '',
+            canUndo: this.history.length > 0,
         });
+    }
+
+    pushHistory() {
+        this.history.push([...this.bangumis]);
+        if (this.history.length > 30) this.history.shift();
+    }
+
+    undo() {
+        if (!this.history.length) return false;
+        this.bangumis = this.history.pop();
+        this.edited = true;
+        this.swapSource = null;
+        this.saveBangumisToLocalStorage();
+        this.renderCanvas();
+        this.notifyState();
+        return true;
+    }
+
+    applyBangumis(items) {
+        this.pushHistory();
+        this.bangumis = Array.from({ length: this.types.length }, (_, idx) => {
+            const val = items?.[idx];
+            return val === undefined || val === '' || val === 0 ? null : val;
+        });
+        this.edited = true;
+        this.swapSource = null;
+        this.saveBangumisToLocalStorage();
+        this.renderCanvas();
+        this.notifyState();
     }
 
     setTitle(newTitle) {
@@ -310,6 +371,7 @@ export default class AnimeGrid {
         }
         const a = this.swapSource;
         const b = index;
+        this.pushHistory();
         ;[this.bangumis[a], this.bangumis[b]] = [this.bangumis[b], this.bangumis[a]];
         this.swapSource = null;
         this.edited = true;
@@ -320,12 +382,25 @@ export default class AnimeGrid {
     }
 
     clearAll() {
+        this.pushHistory();
         this.generatorDefaultBangumis();
         this.edited = true;
         this.swapSource = null;
         this.saveBangumisToLocalStorage();
         this.renderCanvas();
         this.notifyState();
+    }
+
+    renderBrowseFiltersHTML() {
+        const filters = getAnimeBrowseFilters(this.browseYear || BROWSE_YEARS[0]);
+        return `<button class="ui-btn filter-chip" type="button" data-anime-browse="my-tier" aria-pressed="false">我的分组</button>
+            ${filters.map(filter => `<button class="ui-btn filter-chip" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}`;
+    }
+
+    renderBrowseFilters() {
+        if (!this.browseFiltersEl) return;
+        this.browseFiltersEl.innerHTML = this.renderBrowseFiltersHTML();
+        this.browseButtons = this.el.querySelectorAll('[data-anime-browse]');
     }
 
     generatorHTML() {
@@ -341,9 +416,13 @@ export default class AnimeGrid {
             <input type="search" aria-label="动画名称或 Bangumi 链接" placeholder="输入片名，或粘贴 Bangumi 链接 / ID…" enterkeyhint="search" autocomplete="off">
             <button class="ui-btn current" type="submit">搜索</button>
         </form>
-        <div class="grid-browse-filters" role="group" aria-label="浏览动画">
-            <button class="ui-btn filter-chip" type="button" data-anime-browse="my-tier" aria-pressed="false">我的分组</button>
-            ${animeBrowseFilters.map(filter => `<button class="ui-btn filter-chip" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
+        <div class="grid-browse-row">
+            <select class="grid-year-select" aria-label="选择浏览年份">
+                ${BROWSE_YEARS.map(y => `<option value="${y}"${y === this.browseYear ? ' selected' : ''}>${y}年</option>`).join('')}
+            </select>
+            <div class="grid-browse-filters" role="group" aria-label="浏览动画">
+                ${this.renderBrowseFiltersHTML()}
+            </div>
         </div>
         <p class="grid-search-status" role="status" hidden></p>
         <button class="ui-btn grid-search-retry" type="button" hidden>重试</button>
@@ -445,6 +524,7 @@ export default class AnimeGrid {
 
     setCurrentBangumi(value) {
         if (this.currentBangumiIndex === null) return;
+        this.pushHistory();
         this.bangumis[this.currentBangumiIndex] = value;
         this.edited = true;
         this.saveBangumisToLocalStorage();
@@ -502,7 +582,8 @@ export default class AnimeGrid {
                 emptyText: '当前动画分组里还没有番组计划动画。',
             });
         }
-        const filter = animeBrowseFilters.find(item => item.id === id);
+        const filters = getAnimeBrowseFilters(this.browseYear || BROWSE_YEARS[0]);
+        const filter = filters.find(item => item.id === id) || animeBrowseFilters.find(item => item.id === id);
         if (!filter) return;
         this.submittedKeyword = '';
         return this.loadSearchResults(filter.load, filter);
@@ -639,7 +720,15 @@ export default class AnimeGrid {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
 
         // Background
-        ctx.fillStyle = theme.bg;
+        if (Array.isArray(theme.bgGradient) && theme.bgGradient.length >= 2) {
+            const grad = ctx.createLinearGradient(0, 0, width * scale, height * scale);
+            theme.bgGradient.forEach((color, idx) => {
+                grad.addColorStop(idx / (theme.bgGradient.length - 1), color);
+            });
+            ctx.fillStyle = grad;
+        } else {
+            ctx.fillStyle = theme.bg;
+        }
         ctx.fillRect(0, 0, width * scale, height * scale);
 
         ctx.scale(scale, scale);

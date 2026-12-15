@@ -41,6 +41,20 @@
           <button
             type="button"
             class="grid-ctrl-btn"
+            :disabled="!canUndo"
+            title="撤销上一步 (Ctrl+Z)"
+            @click="handleUndo"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 14 4 9 9 4" />
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+            </svg>
+            <span>撤销</span>
+          </button>
+
+          <button
+            type="button"
+            class="grid-ctrl-btn"
             :class="{ active: swapMode }"
             :aria-pressed="swapMode"
             @click="toggleSwapMode"
@@ -52,6 +66,24 @@
               <path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
             <span>{{ swapMode ? '退出交换' : '交换位置' }}</span>
+          </button>
+
+          <button
+            v-if="mode === 'top20' && hasTierRankedItems"
+            type="button"
+            class="grid-ctrl-btn"
+            @click="pullFromTierBoard"
+          >
+            <span>从分组导入前 20</span>
+          </button>
+
+          <button
+            type="button"
+            class="grid-ctrl-btn"
+            :disabled="filledCount === 0"
+            @click="copyGridShareLink"
+          >
+            <span>复制分享链接</span>
           </button>
 
           <button
@@ -105,6 +137,7 @@
       <div v-show="editing" id="grid-tags" class="custom-panel-body">
         <div class="preset-row">
           <span class="preset-label">快捷模板：</span>
+          <button type="button" class="preset-btn" @click="applyPreset('2026')">2026 年度九宫格</button>
           <button type="button" class="preset-btn" @click="applyPreset('3x3')">3×3 经典九宫格</button>
           <button type="button" class="preset-btn" @click="applyPreset('4x4')">4×4 十六宫格</button>
           <button type="button" class="preset-btn" @click="applyPreset('5x3')">5×3 生涯喜好表</button>
@@ -153,14 +186,23 @@
 
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AnimeGrid, { GRID_THEMES } from '@/utils/animeGrid.js'
-import { storageAllowed } from '@/utils/browserStorage.js'
-import { consumeTop20Sync, pendingTop20Sync } from '@/utils/gridBridge.js'
+import { readBrowserData, saveBrowserData, storageAllowed } from '@/utils/browserStorage.js'
+import { consumeTop20Sync, pendingTop20Sync, syncTierToTop20 } from '@/utils/gridBridge.js'
+import { decodeGridShare, encodeGridShare } from '@/utils/gridShare.js'
+import { store } from '@/utils/store.js'
 import { showToast } from '@/utils/toast.js'
 
 const props = defineProps({
   mode: { type: String, required: true },
 })
+
+const route = useRoute()
+const router = useRouter()
+
+const GRID_META_KEY = `animetierlist:grid-meta:${props.mode}:v1`
+const CUSTOM_TAGS_KEY = 'animetierlist:grid-custom-tags:v1'
 
 const favorites = [
   '入坑作', '最喜欢', '看最多次', '最想安利',
@@ -170,6 +212,7 @@ const favorites = [
 ]
 
 const presets = {
+  '2026': ['年度最佳', '最惊喜黑马', '最佳作画', '最佳配乐', '最催泪', '最上头', '最佳角色', '最想安利', '年度意难平'],
   '3x3': ['最喜欢', '入坑作', '最佳剧情', '最佳作画', '最佳配乐', '最治愈', '最感动', '最想安利', '看最多次'],
   '4x4': [
     '入坑作', '最喜欢', '看最多次', '最想安利',
@@ -186,31 +229,78 @@ const defaultTitleMap = {
   custom: '动画个人喜好表',
 }
 
+function loadSavedMeta() {
+  try {
+    const raw = readBrowserData(GRID_META_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function loadSavedTags() {
+  if (props.mode !== 'custom') return [...favorites]
+  try {
+    const raw = readBrowserData(CUSTOM_TAGS_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed) && parsed.length) {
+      return parsed.map(t => String(t).trim()).filter(Boolean)
+    }
+  } catch {
+    // Ignore malformed saved custom tags.
+  }
+  return [...favorites]
+}
+
+const initialMeta = loadSavedMeta()
 const themeList = Object.values(GRID_THEMES)
 const canvasRoot = ref(null)
-const tags = ref([...favorites])
+const tags = ref(loadSavedTags())
 const tagInput = ref('')
 const editing = ref(true)
-const gridTitle = ref(defaultTitleMap[props.mode] || '动画个人喜好表')
-const activeTheme = ref('light')
+const gridTitle = ref(initialMeta?.title || defaultTitleMap[props.mode] || '动画个人喜好表')
+const activeTheme = ref(GRID_THEMES[initialMeta?.theme] ? initialMeta.theme : 'light')
 const filledCount = ref(0)
 const totalCount = ref(props.mode === 'top20' ? 20 : 15)
 const swapMode = ref(false)
 const swapSourceLabel = ref('')
+const canUndo = ref(false)
 const confirmingClear = ref(false)
 let clearTimer = null
 let grid = null
+let metaEdited = false
+let keydownBound = false
 
+const hasTierRankedItems = computed(() => store.ranklist.slice(1).some(row => row.urls.length > 0))
 const progressPercent = computed(() => {
   if (!totalCount.value) return 0
   return Math.min(100, Math.round((filledCount.value / totalCount.value) * 100))
 })
+
+function persistMeta() {
+  saveBrowserData(
+    GRID_META_KEY,
+    JSON.stringify({
+      title: gridTitle.value,
+      theme: activeTheme.value,
+    }),
+  )
+}
+
+function persistTags() {
+  if (props.mode === 'custom') {
+    saveBrowserData(CUSTOM_TAGS_KEY, JSON.stringify(tags.value))
+  }
+}
 
 function handleGridState(state) {
   filledCount.value = state.filled
   totalCount.value = state.total
   swapMode.value = state.swapMode
   swapSourceLabel.value = state.swapSourceLabel || ''
+  canUndo.value = Boolean(state.canUndo)
 }
 
 function renderGrid(options) {
@@ -228,12 +318,78 @@ function renderGrid(options) {
 }
 
 function updateCanvasTitle() {
+  metaEdited = true
   grid?.setTitle(gridTitle.value)
+  persistMeta()
 }
 
 function selectTheme(id) {
+  metaEdited = true
   activeTheme.value = id
   grid?.setTheme(id)
+  persistMeta()
+}
+
+function handleUndo() {
+  if (grid?.undo()) {
+    showToast('已撤销上一步操作', 'info')
+  }
+}
+
+function pullFromTierBoard() {
+  const count = syncTierToTop20(store.ranklist, store.boardTitle)
+  if (!count) {
+    showToast('当前动画分组里还没有已分级的作品', 'warning')
+    return
+  }
+  applyPendingTop20Sync()
+}
+
+function copyGridShareLink() {
+  if (!grid || filledCount.value === 0) return
+  try {
+    const code = encodeGridShare({
+      title: gridTitle.value,
+      theme: activeTheme.value,
+      bangumis: grid.bangumis.slice(0, grid.aninum),
+      types: props.mode === 'custom' ? tags.value : null,
+    })
+    const href = router.resolve({ name: props.mode, query: { grid: code } }).href
+    const fullUrl = `${window.location.origin}${window.location.pathname}${href}`
+    navigator.clipboard
+      .writeText(fullUrl)
+      .then(() => showToast('格子分享链接已复制到剪贴板', 'success'))
+      .catch(() => showToast('复制失败，请检查浏览器剪贴板权限', 'warning'))
+  } catch {
+    showToast('生成分享链接失败', 'error')
+  }
+}
+
+function applySharedGridIfPresent(rawGrid) {
+  if (typeof rawGrid !== 'string' || !rawGrid.trim() || !grid) return
+  try {
+    const decoded = decodeGridShare(rawGrid)
+    if (decoded.title) {
+      gridTitle.value = decoded.title
+      grid.setTitle(decoded.title)
+    }
+    if (GRID_THEMES[decoded.theme]) {
+      activeTheme.value = decoded.theme
+      grid.setTheme(decoded.theme)
+    }
+    if (props.mode === 'custom' && Array.isArray(decoded.types) && decoded.types.length) {
+      tags.value = decoded.types
+      persistTags()
+      generateCustomGrid(true)
+    }
+    grid.applyBangumis(decoded.bangumis)
+    metaEdited = true
+    persistMeta()
+    showToast('已导入分享的动画格子（可点撤销恢复）', 'success')
+  } catch {
+    showToast('格子分享链接无效或已损坏', 'error')
+  }
+  router.replace({ name: props.mode, query: {} })
 }
 
 function toggleSwapMode() {
@@ -313,23 +469,45 @@ function generateCustomGrid(collapse = true) {
     editing.value = false
     showToast('自定义格子已更新', 'success')
   }
+  persistTags()
 }
 
 function applyPendingTop20Sync() {
   if (props.mode !== 'top20' || !grid || !pendingTop20Sync.value) return
   const payload = consumeTop20Sync()
   if (!payload) return
-  grid.bangumis = [...payload.items]
-  grid.edited = true
+  grid.applyBangumis(payload.items)
   if (payload.title) {
     gridTitle.value = payload.title
     grid.setTitle(payload.title)
-  } else {
-    grid.renderCanvas()
+    persistMeta()
   }
-  grid.saveBangumisToLocalStorage()
-  grid.notifyState()
   showToast(`已从动画分组同步前 ${payload.count} 部作品`, 'success')
+}
+
+function onKeydown(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+  if (event.key.toLowerCase() !== 'z') return
+  const active = document.activeElement
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
+    return
+  }
+  if (grid?.undo()) {
+    event.preventDefault()
+    showToast('已撤销上一步操作', 'info')
+  }
+}
+
+function bindKeydown() {
+  if (keydownBound) return
+  window.addEventListener('keydown', onKeydown)
+  keydownBound = true
+}
+
+function unbindKeydown() {
+  if (!keydownBound) return
+  window.removeEventListener('keydown', onKeydown)
+  keydownBound = false
 }
 
 onMounted(() => {
@@ -356,10 +534,22 @@ onMounted(() => {
   } else if (props.mode === 'custom') {
     generateCustomGrid(false)
   }
+  if (route.query.grid) {
+    applySharedGridIfPresent(route.query.grid)
+  }
+  bindKeydown()
 })
 
 onActivated(() => {
   applyPendingTop20Sync()
+  if (route.query.grid) {
+    applySharedGridIfPresent(route.query.grid)
+  }
+  bindKeydown()
+})
+
+watch(() => route.query.grid, val => {
+  if (val) applySharedGridIfPresent(val)
 })
 
 watch(pendingTop20Sync, () => {
@@ -367,15 +557,36 @@ watch(pendingTop20Sync, () => {
 })
 
 watch(storageAllowed, allowed => {
-  if (allowed) grid?.resumeStorage()
+  if (!allowed) return
+  grid?.resumeStorage()
+  if (!metaEdited) {
+    const saved = loadSavedMeta()
+    if (saved?.title) {
+      gridTitle.value = saved.title
+      grid?.setTitle(saved.title)
+    }
+    if (GRID_THEMES[saved?.theme]) {
+      activeTheme.value = saved.theme
+      grid?.setTheme(saved.theme)
+    }
+    if (props.mode === 'custom') {
+      const savedTags = loadSavedTags()
+      if (savedTags.length && JSON.stringify(savedTags) !== JSON.stringify(tags.value)) {
+        tags.value = savedTags
+        generateCustomGrid(false)
+      }
+    }
+  }
 })
 
 onDeactivated(() => {
+  unbindKeydown()
   grid?.closeOverlays()
   if (swapMode.value) grid?.setSwapMode(false)
 })
 
 onBeforeUnmount(() => {
+  unbindKeydown()
   clearTimeout(clearTimer)
   grid?.destroy()
 })

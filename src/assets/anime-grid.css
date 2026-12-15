@@ -532,11 +532,31 @@ html[data-no-scroll="true"] {
     min-height: 42px;
 }
 
+:where(.grid-workspace) .grid-browse-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px 0;
+}
+
+:where(.grid-workspace) .grid-year-select {
+    height: 32px;
+    padding: 0 9px;
+    border: 1px solid var(--ranking-line);
+    border-radius: 9px;
+    background: #f8fafc;
+    color: var(--ranking-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
 :where(.grid-workspace) .grid-browse-filters {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 10px 20px 0;
 }
 
 :where(.grid-workspace) .grid-browse-filters .filter-chip {

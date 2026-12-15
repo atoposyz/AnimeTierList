@@ -14,24 +14,40 @@
           </RouterLink>
         </nav>
 
-        <button
-          type="button"
-          class="bg-mode-btn"
-          :title="'切换背景：' + backdropModeLabel"
-          @click="cycleBackdropMode"
-        >
-          <svg v-if="backdropMode === 'dynamic'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="5 3 19 12 5 21 5 3" />
-          </svg>
-          <svg v-else-if="backdropMode === 'static'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="6" y="4" width="4" height="16" />
-            <rect x="14" y="4" width="4" height="16" />
-          </svg>
-          <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-          </svg>
-          <span>{{ backdropModeLabel }}</span>
-        </button>
+        <div class="hero-top-actions">
+          <button
+            type="button"
+            class="bg-mode-btn"
+            title="查看使用技巧与快捷键"
+            @click="helpOpen = true"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>使用技巧</span>
+          </button>
+
+          <button
+            type="button"
+            class="bg-mode-btn"
+            :title="'切换背景：' + backdropModeLabel"
+            @click="cycleBackdropMode"
+          >
+            <svg v-if="backdropMode === 'dynamic'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            <svg v-else-if="backdropMode === 'static'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" />
+              <rect x="14" y="4" width="4" height="16" />
+            </svg>
+            <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+            <span>{{ backdropModeLabel }}</span>
+          </button>
+        </div>
       </div>
       <div class="ranking-hero-content">
         <div class="hero-title-group">
@@ -64,6 +80,7 @@
     </RouterView>
 
     <AppFooter @storage-settings="openStorageSettings" />
+    <HelpGuideModal v-if="helpOpen" @close="helpOpen = false" />
     <StorageConsent v-if="storageSettingsOpen" />
     <ToastContainer />
     <PosterTooltip />
@@ -74,6 +91,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppFooter from './components/Footer.vue'
+import HelpGuideModal from './components/HelpGuideModal.vue'
 import PosterTooltip from './components/PosterTooltip.vue'
 import RankingBackdrop from './components/RankingBackdrop.vue'
 import StorageConsent from './components/StorageConsent.vue'
@@ -115,6 +133,7 @@ watch(storageAllowed, allowed => {
 })
 
 const route = useRoute()
+const helpOpen = ref(false)
 const lastGridMode = ref('favorites')
 watch(() => route.name, name => {
   if (route.meta.grid) lastGridMode.value = name
@@ -137,6 +156,13 @@ const tierCount = computed(() => Math.max(0, store.ranklist.length - 1))
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.hero-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .hero-title-group {

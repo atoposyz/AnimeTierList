@@ -8,8 +8,8 @@
     </p>
     <p class="storage-note">浏览器会记住你的选择。你可以随时在页脚的「存储设置」中修改。</p>
     <div class="storage-actions">
-      <button type="button" autofocus @click="chooseStorage(false)">不允许</button>
-      <button type="button" class="allow-button" @click="chooseStorage(true)">允许保存</button>
+      <button type="button" @click="chooseStorage(false)">不允许</button>
+      <button type="button" autofocus class="allow-button" @click="chooseStorage(true)">允许保存</button>
     </div>
   </dialog>
 </template>
