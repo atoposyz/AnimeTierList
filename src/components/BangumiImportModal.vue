@@ -119,7 +119,7 @@
 
               <div class="collection-grid">
                 <button
-                  v-for="item in filteredRecords"
+                  v-for="item in visibleRecords"
                   :key="item.id"
                   type="button"
                   class="collection-card"
@@ -145,6 +145,11 @@
                     <span class="card-title">{{ item.title }}</span>
                     <span v-if="item.comment" class="card-comment-hint">含短评</span>
                   </span>
+                </button>
+              </div>
+              <div v-if="remainingCount > 0" class="load-more-wrap">
+                <button type="button" class="btn-soft load-more-btn" @click="loadMore">
+                  展开更多（还有 {{ remainingCount }} 部）
                 </button>
               </div>
             </template>
@@ -236,6 +241,8 @@ const fetching = ref(false)
 const hasFetched = ref(false)
 const progressText = ref('正在读取 Bangumi 收藏记录…')
 const errorMessage = ref('')
+const PAGE_BATCH = 48
+const visibleLimit = ref(PAGE_BATCH)
 const rawRecords = ref([])
 const selectedIds = reactive(new Set())
 const importMode = ref('pool')
@@ -256,9 +263,15 @@ const filteredRecords = computed(() => {
   })
 })
 
+const visibleRecords = computed(() => filteredRecords.value.slice(0, visibleLimit.value))
+const remainingCount = computed(() => Math.max(0, filteredRecords.value.length - visibleLimit.value))
 const existingMatchCount = computed(() =>
   filteredRecords.value.filter(item => existingIds.value.has(item.id)).length,
 )
+
+function loadMore() {
+  visibleLimit.value += PAGE_BATCH
+}
 
 function toggleType(type) {
   if (selectedTypes.value.includes(type)) {
@@ -279,6 +292,7 @@ function applyDefaultSelection() {
 }
 
 watch(filteredRecords, () => {
+  visibleLimit.value = PAGE_BATCH
   if (hasFetched.value) applyDefaultSelection()
 })
 
@@ -385,7 +399,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+:global(html:has(.bgm-import-dialog[open])) {
+  overflow: hidden;
+}
+
 .bgm-import-dialog {
+  box-sizing: border-box;
   width: min(760px, calc(100% - 28px));
   max-width: none;
   max-height: min(780px, calc(100dvh - 28px));
@@ -404,15 +423,24 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(5px);
 }
 
-.bgm-import-dialog[open],
+.bgm-import-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(780px, calc(100dvh - 28px));
+}
+
 .bgm-import-shell {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
-  max-height: inherit;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 .import-header {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -456,7 +484,9 @@ onBeforeUnmount(() => {
 .import-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 16px 22px;
   display: grid;
   gap: 14px;
@@ -738,7 +768,18 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+
+.load-more-btn {
+  min-width: 200px;
+}
+
 .import-footer {
+  flex: none;
   display: grid;
   gap: 10px;
   padding: 12px 22px;
