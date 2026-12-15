@@ -179,14 +179,14 @@
 				<button
 					type="button"
 					class="pill-toggle"
-					:class="{ active: showSummaryEditor || Boolean(store.summaryNote) }"
-					:aria-pressed="showSummaryEditor || Boolean(store.summaryNote)"
-					@click="toggleSummaryEditor"
+					:class="{ active: Boolean(store.summaryNote) || showSummaryEditor }"
+					:aria-pressed="Boolean(store.summaryNote) || showSummaryEditor"
+					@click="openAiRoast"
 				>
 					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+						<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z" />
 					</svg>
-					<span>总结寄语</span>
+					<span>AI 锐评</span>
 				</button>
 			</div>
 
@@ -320,6 +320,7 @@
 		/>
 		<SearchAnimeBox v-if="ifsearch" @closesearchbox="handleclosesearchbox" />
 		<BangumiImportModal v-if="ifBangumiImport" @close="ifBangumiImport = false" />
+		<AiRoastModal v-if="ifAiRoast" @close="ifAiRoast = false" @applied="onAiRoastApplied" />
 		<QuickRankModal
 			v-if="ifQuickRank"
 			@close="ifQuickRank = false"
@@ -374,15 +375,26 @@
 				/>
 			</template>
 			<div v-if="showSummaryEditor || store.summaryNote" class="summary-note-editor">
-				<label class="summary-note-label">
-					<span>总结寄语</span>
-					<textarea
-						v-model="store.summaryNote"
-						rows="2"
-						maxlength="240"
-						placeholder="写一段年度或季度动画总结，导出长图时会附在榜单底部…"
-					></textarea>
-				</label>
+				<div class="summary-note-head">
+					<span class="summary-note-title">✦ AI 锐评</span>
+					<div class="summary-note-actions">
+						<button type="button" class="mini-text-btn" @click="openAiRoast">✦ 重新锐评 / 配置</button>
+						<button
+							v-if="store.summaryNote"
+							type="button"
+							class="mini-text-btn"
+							@click="clearAiRoast"
+						>清空</button>
+					</div>
+				</div>
+				<textarea
+					v-model="store.summaryNote"
+					class="summary-note-textarea"
+					rows="3"
+					maxlength="800"
+					aria-label="AI 锐评正文"
+					placeholder="点击「AI 锐评」自动生成，也可以直接在这里手动编辑…"
+				></textarea>
 			</div>
 			<button type="button" class="add-tier-row" @click="addNewTier">
 				<span>+ 添加分级行</span>
@@ -485,6 +497,7 @@ import ImageRankTable from '@/components/ImageRankTable.vue';
 import RowSettingBox from './RowSettingBox.vue';
 import SearchAnimeBox from '@/components/SearchAnimeBox.vue';
 import BangumiImportModal from '@/components/BangumiImportModal.vue';
+import AiRoastModal from '@/components/AiRoastModal.vue';
 import PosterActionModal from '@/components/PosterActionModal.vue';
 import QuickRankModal from '@/components/QuickRankModal.vue';
 import TierExportModal from '@/components/TierExportModal.vue';
@@ -534,6 +547,7 @@ export default {
 		SearchAnimeBox,
 		RowSettingBox,
 		BangumiImportModal,
+		AiRoastModal,
 		PosterActionModal,
 		QuickRankModal,
 		TierExportModal,
@@ -547,6 +561,7 @@ export default {
 			ifsetting: false,
 			ifsearch: false,
 			ifBangumiImport: false,
+			ifAiRoast: false,
 			ifQuickRank: false,
 			ifExportModal: false,
 			exportInitialTab: 'image',
@@ -649,6 +664,7 @@ export default {
 			if (
 				this.ifsearch ||
 				this.ifBangumiImport ||
+				this.ifAiRoast ||
 				this.ifExportModal ||
 				this.ifQuickRank ||
 				this.ifcodeimport ||
@@ -727,8 +743,16 @@ export default {
 		toggleWriter() {
 			this.iwriter = !this.iwriter;
 		},
-		toggleSummaryEditor() {
-			this.showSummaryEditor = !this.showSummaryEditor;
+		openAiRoast() {
+			this.activeMenu = null;
+			this.ifAiRoast = true;
+		},
+		onAiRoastApplied(text) {
+			this.showSummaryEditor = Boolean(text);
+		},
+		clearAiRoast() {
+			store.summaryNote = '';
+			this.showSummaryEditor = false;
 		},
 		openBangumiImport() {
 			this.activeMenu = null;
@@ -1318,23 +1342,32 @@ export default {
 .summary-note-editor {
 	margin-top: 10px;
 	padding: 10px 12px;
-	border: 1px solid rgba(31, 41, 55, 0.08);
+	border: 1px solid rgba(35, 111, 134, 0.16);
 	border-radius: 10px;
-	background: #f8fafc;
-}
-
-.summary-note-label {
+	background: #f5fafb;
 	display: grid;
-	gap: 6px;
+	gap: 8px;
 }
 
-.summary-note-label span {
-	color: #475569;
+.summary-note-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.summary-note-title {
+	color: #19596d;
 	font-size: 12px;
 	font-weight: 800;
 }
 
-.summary-note-label textarea {
+.summary-note-actions {
+	display: flex;
+	gap: 6px;
+}
+
+.summary-note-textarea {
 	box-sizing: border-box;
 	width: 100%;
 	padding: 8px 10px;
@@ -1344,11 +1377,12 @@ export default {
 	color: #192638;
 	font: inherit;
 	font-size: 13px;
+	line-height: 1.55;
 	resize: vertical;
 	outline: none;
 }
 
-.summary-note-label textarea:focus {
+.summary-note-textarea:focus {
 	border-color: var(--ranking-accent);
 }
 

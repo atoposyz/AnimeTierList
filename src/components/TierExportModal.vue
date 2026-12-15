@@ -87,7 +87,7 @@
               </label>
               <label v-if="hasExportNotes" class="export-check">
                 <input v-model="exportShowNotes" type="checkbox" @change="scheduleRender">
-                <span>附带总结与短评</span>
+                <span>附带 AI 锐评与短评</span>
               </label>
             </div>
           </div>
@@ -735,8 +735,16 @@ async function renderReportImage() {
         border: `1px solid ${theme.rowBorder}`,
       })
       if (summaryText) {
+        const roastLabel = document.createElement('div')
+        roastLabel.textContent = '✦ AI 锐评'
+        Object.assign(roastLabel.style, {
+          fontSize: '11px',
+          fontWeight: '800',
+          color: theme.muted,
+          marginBottom: '4px',
+        })
         const quote = document.createElement('p')
-        quote.textContent = `“${summaryText}”`
+        quote.textContent = summaryText
         Object.assign(quote.style, {
           margin: notesSlice.length ? '0 0 10px' : '0',
           color: theme.title,
@@ -745,7 +753,7 @@ async function renderReportImage() {
           lineHeight: '1.6',
           whiteSpace: 'pre-wrap',
         })
-        notesSec.appendChild(quote)
+        notesSec.append(roastLabel, quote)
       }
       if (notesSlice.length) {
         const list = document.createElement('div')
@@ -1113,6 +1121,14 @@ async function renderImage() {
           border: `1px solid ${theme.rowBorder}`,
         })
         if (summaryText) {
+          const roastLabel = document.createElement('div')
+          roastLabel.textContent = '✦ AI 锐评'
+          Object.assign(roastLabel.style, {
+            fontSize: '11px',
+            fontWeight: '800',
+            color: theme.muted,
+            marginBottom: '4px',
+          })
           const p = document.createElement('p')
           p.textContent = summaryText
           Object.assign(p.style, {
@@ -1123,7 +1139,7 @@ async function renderImage() {
             lineHeight: '1.6',
             whiteSpace: 'pre-wrap',
           })
-          notesBox.appendChild(p)
+          notesBox.append(roastLabel, p)
         }
         if (notedItems.length) {
           const list = document.createElement('div')

@@ -30,7 +30,7 @@ describe('tierTextExport', () => {
   it('formats plain text with summary note, tier counts, and optional notes', () => {
     const text = formatTierAsText(sampleState, { hideEmpty: true, includeNotes: true })
     expect(text).toContain('【2026 年度动画总结】by 测试君（共 2 部）')
-    expect(text).toContain('神作很多的一年！')
+    expect(text).toContain('【AI 锐评】\n神作很多的一年！')
     expect(text).toContain('▸ 年度最爱（2）')
     expect(text).toContain('1. 葬送的芙莉莲 第二季 —— 作画音乐拉满')
     expect(text).toContain('2. 超辉夜姬！')
@@ -50,7 +50,7 @@ describe('tierTextExport', () => {
     })
     expect(md).toContain('# 2026 年度动画总结')
     expect(md).toContain('填表人：测试君 · 共收录 2 部动画')
-    expect(md).toContain('> 神作很多的一年！')
+    expect(md).toContain('> **AI 锐评**\n> 神作很多的一年！')
     expect(md).toContain('## 年度最爱 (2)')
     expect(md).toContain('1. **葬送的芙莉莲 第二季** ([BGM](https://bgm.tv/subject/515759)) — 作画音乐拉满')
     expect(md).toContain('2. **超辉夜姬！** ([BGM](https://bgm.tv/subject/604826))')

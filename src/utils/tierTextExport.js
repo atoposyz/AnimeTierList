@@ -14,7 +14,7 @@ export function formatTierAsText(state, { hideEmpty = true, includeNotes = true 
 
   const summary = (state?.summaryNote || '').trim()
   if (summary) {
-    lines.push('', summary)
+    lines.push('', '【AI 锐评】', summary)
   }
 
   for (const tier of tiers) {
@@ -49,7 +49,7 @@ export function formatTierAsMarkdown(state, { hideEmpty = true, includeNotes = t
 
   const summary = (state?.summaryNote || '').trim()
   if (summary) {
-    lines.push('', ...summary.split(/\r?\n/).map(line => `> ${line}`))
+    lines.push('', '> **AI 锐评**', ...summary.split(/\r?\n/).map(line => `> ${line}`))
   }
 
   for (const tier of tiers) {
