@@ -12,15 +12,23 @@
                 class="tab-pill"
                 :class="{ active: activeTab === 'image' }"
                 :aria-selected="activeTab === 'image'"
-                @click="activeTab = 'image'"
-              >导出长图</button>
+                @click="switchTab('image')"
+              >分组长图</button>
+              <button
+                type="button"
+                role="tab"
+                class="tab-pill"
+                :class="{ active: activeTab === 'report' }"
+                :aria-selected="activeTab === 'report'"
+                @click="switchTab('report')"
+              >年度报告</button>
               <button
                 type="button"
                 role="tab"
                 class="tab-pill"
                 :class="{ active: activeTab === 'text' }"
                 :aria-selected="activeTab === 'text'"
-                @click="activeTab = 'text'"
+                @click="switchTab('text')"
               >文字 / Markdown</button>
             </div>
           </div>
@@ -108,6 +116,61 @@
           </div>
         </template>
 
+        <template v-else-if="activeTab === 'report'">
+          <div class="export-controls-bar">
+            <div class="export-bar-row">
+              <div class="export-theme-bar" role="group" aria-label="报告配色主题">
+                <button
+                  v-for="theme in exportThemeList"
+                  :key="theme.id"
+                  type="button"
+                  class="export-theme-pill"
+                  :class="{ active: exportTheme === theme.id }"
+                  :aria-pressed="exportTheme === theme.id"
+                  @click="selectTheme(theme.id)"
+                >
+                  <span
+                    class="export-theme-swatch"
+                    :style="{ backgroundColor: theme.bg, borderColor: theme.rowBorder }"
+                  ></span>
+                  <span>{{ theme.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="export-options-row" role="group" aria-label="年度报告内容选项">
+              <label class="export-check">
+                <input v-model="reportShowWall" type="checkbox" @change="scheduleRender">
+                <span>显示完整片单墙</span>
+              </label>
+              <label v-if="hasExportNotes" class="export-check">
+                <input v-model="reportShowNotes" type="checkbox" @change="scheduleRender">
+                <span>显示短评精选</span>
+              </label>
+            </div>
+          </div>
+
+          <div
+            class="export-preview-frame is-mobile-preview"
+            :class="{ 'is-dark-preview': exportTheme === 'dark' || exportTheme === 'twilight' }"
+          >
+            <img v-if="exportedReportUrl" :src="exportedReportUrl" alt="年度动画总结报告">
+            <div v-else class="export-loading-placeholder">正在生成年度报告长图…</div>
+            <div v-if="exportingImage && exportedReportUrl" class="export-rendering-overlay" role="status">
+              <span>正在重新渲染…</span>
+            </div>
+          </div>
+
+          <div class="export-modal-actions">
+            <button type="button" class="btn btn-soft" :disabled="!exportedReportUrl" @click="copyActiveImage">
+              复制报告图片
+            </button>
+            <button type="button" class="btn btn-primary" :disabled="!exportedReportUrl" @click="downloadActiveImage">
+              下载报告 PNG
+            </button>
+          </div>
+        </template>
+
         <template v-else>
           <div class="text-controls-bar">
             <div class="layout-switcher" role="group" aria-label="文本格式">
@@ -164,8 +227,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toPng } from 'html-to-image'
-import { animeCoverSubjectId, animeCoverUrl } from '@/utils/animeApi.js'
+import { animeCoverSubjectId, animeCoverUrl, upgradeAnimeCover } from '@/utils/animeApi.js'
 import { store } from '@/utils/store.js'
+import { computeTierSummary } from '@/utils/tierAnalytics.js'
 import { formatTierAsMarkdown, formatTierAsText } from '@/utils/tierTextExport.js'
 import { showToast } from '@/utils/toast.js'
 
@@ -220,19 +284,23 @@ const EXPORT_THEMES = {
 const props = defineProps({
   targetElement: { type: Object, default: null },
   showWriter: Boolean,
+  initialTab: { type: String, default: 'image' },
 })
 
 const emit = defineEmits(['close'])
 
-const activeTab = ref('image')
+const activeTab = ref(['image', 'report', 'text'].includes(props.initialTab) ? props.initialTab : 'image')
 const exportTheme = ref('light')
 const exportLayout = ref('standard')
 const exportHideEmpty = ref(true)
 const exportShowStats = ref(true)
 const exportShowTitles = ref(Boolean(store.showTitles))
 const exportShowNotes = ref(true)
+const reportShowWall = ref(true)
+const reportShowNotes = ref(true)
 const exportingImage = ref(false)
 const exportedImageUrl = ref('')
+const exportedReportUrl = ref('')
 
 const textFormat = ref('plain')
 const textHideEmpty = ref(true)
@@ -258,6 +326,16 @@ const formattedText = computed(() => {
   return textFormat.value === 'markdown' ? formatTierAsMarkdown(store, opts) : formatTierAsText(store, opts)
 })
 
+function switchTab(tab) {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'image' && !exportedImageUrl.value) {
+    scheduleRender()
+  } else if (tab === 'report' && !exportedReportUrl.value) {
+    scheduleRender()
+  }
+}
+
 function selectTheme(id) {
   if (!EXPORT_THEMES[id] || exportTheme.value === id) return
   exportTheme.value = id
@@ -271,11 +349,16 @@ function selectLayout(mode) {
 }
 
 function scheduleRender() {
+  if (activeTab.value === 'text') return
   if (exportingImage.value) {
     queuedRender = true
     return
   }
-  renderImage()
+  if (activeTab.value === 'report') {
+    renderReportImage()
+  } else {
+    renderImage()
+  }
 }
 
 async function fetchAsDataUrl(url) {
@@ -291,6 +374,529 @@ async function fetchAsDataUrl(url) {
     reader.onerror = reject
     reader.readAsDataURL(blob)
   })
+}
+
+async function convertImagesToBase64(rootEl) {
+  const images = rootEl.querySelectorAll('img')
+  const tasks = Array.from(images).map(async img => {
+    const src = img.src
+    if (!src || src.startsWith('data:')) return
+    const cached = imageDataCache.get(src)
+    if (cached) {
+      img.removeAttribute('srcset')
+      img.src = cached
+      return
+    }
+    img.removeAttribute('srcset')
+    img.setAttribute('loading', 'eager')
+    try {
+      const base64Url = await fetchAsDataUrl(src)
+      imageDataCache.set(src, base64Url)
+      img.src = base64Url
+    } catch {
+      const id = animeCoverSubjectId(src)
+      const fallbackUrl = id ? animeCoverUrl(id) : ''
+      if (fallbackUrl && fallbackUrl !== src) {
+        try {
+          const fallbackBase64 = await fetchAsDataUrl(fallbackUrl)
+          imageDataCache.set(src, fallbackBase64)
+          img.src = fallbackBase64
+        } catch (err) {
+          console.warn('图片转为 Base64 失败，将尝试使用原链接:', src, err)
+        }
+      }
+    }
+  })
+  await Promise.all(tasks)
+}
+
+async function renderReportImage() {
+  const seq = ++renderSeq
+  const isInitialOpen = !exportedReportUrl.value
+  const theme = EXPORT_THEMES[exportTheme.value] || EXPORT_THEMES.light
+  const summary = computeTierSummary(store)
+  exportingImage.value = true
+  queuedRender = false
+
+  if (document.fonts && document.fonts.ready) {
+    await document.fonts.ready
+  }
+
+  const card = document.createElement('div')
+  Object.assign(card.style, {
+    boxSizing: 'border-box',
+    width: '580px',
+    padding: '28px 26px 22px',
+    background: theme.bg,
+    color: theme.title,
+    fontFamily: 'Inter, "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+  })
+
+  const container = document.createElement('div')
+  Object.assign(container.style, {
+    position: 'fixed',
+    top: '-10000px',
+    left: '-10000px',
+    width: '580px',
+    zIndex: '-1',
+    background: theme.bg,
+  })
+  container.appendChild(card)
+  document.body.appendChild(container)
+
+  try {
+    // 1. Masthead
+    const masthead = document.createElement('div')
+    Object.assign(masthead.style, {
+      paddingBottom: '16px',
+      borderBottom: `1px solid ${theme.rowBorder}`,
+    })
+    const eyebrow = document.createElement('div')
+    eyebrow.textContent = 'ANIME YEAR IN REVIEW'
+    Object.assign(eyebrow.style, {
+      color: theme.watermark,
+      fontSize: '10px',
+      fontWeight: '800',
+      letterSpacing: '0.14em',
+      marginBottom: '6px',
+    })
+    const titleEl = document.createElement('h2')
+    titleEl.textContent = store.boardTitle?.trim() || '动画年度总结'
+    Object.assign(titleEl.style, {
+      margin: '0',
+      color: theme.title,
+      fontSize: '26px',
+      fontWeight: '900',
+      lineHeight: '1.25',
+    })
+    masthead.append(eyebrow, titleEl)
+
+    const writerName = props.showWriter ? store.writerName?.trim() : ''
+    const now = new Date()
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const subMeta = document.createElement('div')
+    subMeta.textContent = writerName ? `填表人：${writerName} · ${dateStr}` : dateStr
+    Object.assign(subMeta.style, {
+      marginTop: '6px',
+      color: theme.muted,
+      fontSize: '12px',
+      fontWeight: '600',
+    })
+    masthead.appendChild(subMeta)
+    card.appendChild(masthead)
+
+    // 2. KPI Strip
+    const kpiGrid = document.createElement('div')
+    Object.assign(kpiGrid.style, {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+      gap: '10px',
+      marginTop: '16px',
+    })
+    const kpis = [
+      { label: '已盘点动画', value: `${summary.rankedTotal} 部` },
+      { label: '最高档占比', value: `${summary.topTierShare}%` },
+      { label: '短评记录', value: `${summary.notedItems.length} 条` },
+    ]
+    for (const kpi of kpis) {
+      const box = document.createElement('div')
+      Object.assign(box.style, {
+        padding: '11px 12px',
+        borderRadius: '11px',
+        background: theme.rowBg,
+        border: `1px solid ${theme.rowBorder}`,
+      })
+      const valEl = document.createElement('div')
+      valEl.textContent = kpi.value
+      Object.assign(valEl.style, {
+        fontSize: '20px',
+        fontWeight: '900',
+        color: theme.title,
+        lineHeight: '1.2',
+      })
+      const lblEl = document.createElement('div')
+      lblEl.textContent = kpi.label
+      Object.assign(lblEl.style, {
+        marginTop: '3px',
+        fontSize: '11px',
+        fontWeight: '700',
+        color: theme.muted,
+      })
+      box.append(valEl, lblEl)
+      kpiGrid.appendChild(box)
+    }
+    card.appendChild(kpiGrid)
+
+    // 3. Taste Verdict
+    const verdict = document.createElement('div')
+    Object.assign(verdict.style, {
+      marginTop: '12px',
+      padding: '12px 14px',
+      borderRadius: '11px',
+      background: theme.rowAltBg,
+      border: `1px solid ${theme.rowBorder}`,
+      borderLeft: `4px solid ${summary.tierStats[0]?.color || '#236f86'}`,
+    })
+    const verdictHead = document.createElement('div')
+    verdictHead.textContent = `观影倾向 · ${summary.tasteProfile.title}`
+    Object.assign(verdictHead.style, {
+      fontSize: '14px',
+      fontWeight: '800',
+      color: theme.title,
+    })
+    const verdictSub = document.createElement('div')
+    verdictSub.textContent = summary.tasteProfile.subtitle
+    Object.assign(verdictSub.style, {
+      marginTop: '3px',
+      fontSize: '12px',
+      color: theme.muted,
+      lineHeight: '1.45',
+    })
+    verdict.append(verdictHead, verdictSub)
+    card.appendChild(verdict)
+
+    // 4. MVP Top 3
+    if (summary.mvpPosters.length) {
+      const mvpSec = document.createElement('div')
+      mvpSec.style.marginTop = '18px'
+      const secTitle = document.createElement('div')
+      secTitle.textContent = '年度精选 TOP ' + summary.mvpPosters.length
+      Object.assign(secTitle.style, {
+        fontSize: '13px',
+        fontWeight: '800',
+        color: theme.muted,
+        marginBottom: '10px',
+        letterSpacing: '0.04em',
+      })
+      mvpSec.appendChild(secTitle)
+
+      const mvpGrid = document.createElement('div')
+      Object.assign(mvpGrid.style, {
+        display: 'grid',
+        gridTemplateColumns: `repeat(${summary.mvpPosters.length}, minmax(0, 1fr))`,
+        gap: '10px',
+      })
+      for (const item of summary.mvpPosters) {
+        const mvpCard = document.createElement('div')
+        Object.assign(mvpCard.style, {
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          borderRadius: '10px',
+          background: theme.rowBg,
+          border: `1px solid ${theme.rowBorder}`,
+        })
+        const coverWrap = document.createElement('div')
+        Object.assign(coverWrap.style, {
+          position: 'relative',
+          width: '100%',
+          aspectRatio: '2 / 3',
+          background: theme.rowAltBg,
+          overflow: 'hidden',
+        })
+        const img = document.createElement('img')
+        img.src = upgradeAnimeCover(item.src)
+        img.crossOrigin = 'anonymous'
+        Object.assign(img.style, {
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          display: 'block',
+        })
+        const ribbon = document.createElement('span')
+        ribbon.textContent = `#${item.rank}`
+        Object.assign(ribbon.style, {
+          position: 'absolute',
+          top: '6px',
+          left: '6px',
+          padding: '2px 7px',
+          borderRadius: '999px',
+          background: item.tierColor,
+          color: '#ffffff',
+          fontSize: '11px',
+          fontWeight: '900',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
+        })
+        coverWrap.append(img, ribbon)
+
+        const meta = document.createElement('div')
+        Object.assign(meta.style, {
+          padding: '8px 9px 9px',
+          display: 'grid',
+          gap: '4px',
+        })
+        const nameEl = document.createElement('div')
+        nameEl.textContent = item.title
+        Object.assign(nameEl.style, {
+          fontSize: '12px',
+          fontWeight: '800',
+          color: theme.title,
+          lineHeight: '1.3',
+          overflow: 'hidden',
+          display: '-webkit-box',
+          webkitLineClamp: '2',
+          webkitBoxOrient: 'vertical',
+        })
+        const tierTag = document.createElement('div')
+        tierTag.textContent = item.tierName
+        Object.assign(tierTag.style, {
+          fontSize: '11px',
+          fontWeight: '700',
+          color: theme.muted,
+        })
+        meta.append(nameEl, tierTag)
+        mvpCard.append(coverWrap, meta)
+        mvpGrid.appendChild(mvpCard)
+      }
+      mvpSec.appendChild(mvpGrid)
+      card.appendChild(mvpSec)
+    }
+
+    // 5. Tier Distribution Chart
+    const chartTiers = summary.rankedTotal > 0 ? summary.tierStats.filter(t => t.count > 0) : summary.tierStats
+    if (chartTiers.length) {
+      const distSec = document.createElement('div')
+      Object.assign(distSec.style, {
+        marginTop: '16px',
+        padding: '13px 14px',
+        borderRadius: '11px',
+        background: theme.rowBg,
+        border: `1px solid ${theme.rowBorder}`,
+      })
+      const distHead = document.createElement('div')
+      distHead.textContent = '档位分布一览'
+      Object.assign(distHead.style, {
+        fontSize: '13px',
+        fontWeight: '800',
+        color: theme.title,
+        marginBottom: '10px',
+      })
+      distSec.appendChild(distHead)
+
+      const maxCount = Math.max(1, ...chartTiers.map(t => t.count))
+      for (const t of chartTiers) {
+        const row = document.createElement('div')
+        Object.assign(row.style, {
+          display: 'grid',
+          gridTemplateColumns: '86px 1fr 56px',
+          alignItems: 'center',
+          gap: '8px',
+          marginTop: '6px',
+          fontSize: '12px',
+        })
+        const lbl = document.createElement('span')
+        lbl.textContent = t.name
+        Object.assign(lbl.style, {
+          fontWeight: '700',
+          color: theme.title,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        })
+        const track = document.createElement('div')
+        Object.assign(track.style, {
+          height: '10px',
+          borderRadius: '999px',
+          background: theme.rowBorder,
+          overflow: 'hidden',
+        })
+        const fill = document.createElement('div')
+        Object.assign(fill.style, {
+          height: '100%',
+          width: `${Math.max(t.count ? 8 : 0, Math.round((t.count / maxCount) * 100))}%`,
+          borderRadius: '999px',
+          backgroundColor: t.color,
+        })
+        track.appendChild(fill)
+        const num = document.createElement('span')
+        num.textContent = `${t.count} · ${t.share}%`
+        Object.assign(num.style, {
+          textAlign: 'right',
+          fontWeight: '700',
+          color: theme.muted,
+          fontVariantNumeric: 'tabular-nums',
+        })
+        row.append(lbl, track, num)
+        distSec.appendChild(row)
+      }
+      card.appendChild(distSec)
+    }
+
+    // 6. Summary Quote & Noted Highlights
+    const summaryText = store.summaryNote?.trim() || ''
+    const notesSlice = reportShowNotes.value ? summary.notedItems.slice(0, 8) : []
+    if (summaryText || notesSlice.length) {
+      const notesSec = document.createElement('div')
+      Object.assign(notesSec.style, {
+        marginTop: '14px',
+        padding: '13px 14px',
+        borderRadius: '11px',
+        background: theme.rowBg,
+        border: `1px solid ${theme.rowBorder}`,
+      })
+      if (summaryText) {
+        const quote = document.createElement('p')
+        quote.textContent = `“${summaryText}”`
+        Object.assign(quote.style, {
+          margin: notesSlice.length ? '0 0 10px' : '0',
+          color: theme.title,
+          fontSize: '13px',
+          fontWeight: '600',
+          lineHeight: '1.6',
+          whiteSpace: 'pre-wrap',
+        })
+        notesSec.appendChild(quote)
+      }
+      if (notesSlice.length) {
+        const list = document.createElement('div')
+        Object.assign(list.style, {
+          display: 'grid',
+          gap: '6px',
+        })
+        for (const entry of notesSlice) {
+          const line = document.createElement('div')
+          Object.assign(line.style, {
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: '6px',
+            fontSize: '12px',
+            lineHeight: '1.45',
+            color: theme.muted,
+          })
+          const dot = document.createElement('span')
+          Object.assign(dot.style, {
+            width: '8px',
+            height: '8px',
+            borderRadius: '50%',
+            backgroundColor: entry.tierColor,
+            flexShrink: '0',
+            transform: 'translateY(-1px)',
+          })
+          const txt = document.createElement('span')
+          const strong = document.createElement('strong')
+          strong.textContent = `${entry.title}：`
+          strong.style.color = theme.title
+          txt.append(strong, document.createTextNode(entry.note))
+          line.append(dot, txt)
+          list.appendChild(line)
+        }
+        notesSec.appendChild(list)
+      }
+      card.appendChild(notesSec)
+    }
+
+    // 7. Full Poster Wall
+    if (reportShowWall.value && summary.rankedTotal > 0) {
+      const wallSec = document.createElement('div')
+      wallSec.style.marginTop = '16px'
+      const wallTitle = document.createElement('div')
+      wallTitle.textContent = '完整分级片单墙'
+      Object.assign(wallTitle.style, {
+        fontSize: '13px',
+        fontWeight: '800',
+        color: theme.muted,
+        marginBottom: '8px',
+      })
+      wallSec.appendChild(wallTitle)
+
+      for (const tier of summary.tierStats) {
+        if (!tier.count) continue
+        const group = document.createElement('div')
+        Object.assign(group.style, {
+          marginBottom: '8px',
+          padding: '8px 10px',
+          borderRadius: '10px',
+          background: theme.rowBg,
+          border: `1px solid ${theme.rowBorder}`,
+        })
+        const groupHead = document.createElement('div')
+        Object.assign(groupHead.style, {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          marginBottom: '6px',
+          fontSize: '12px',
+          fontWeight: '800',
+          color: theme.title,
+        })
+        const pill = document.createElement('span')
+        Object.assign(pill.style, {
+          width: '10px',
+          height: '10px',
+          borderRadius: '3px',
+          backgroundColor: tier.color,
+        })
+        groupHead.append(pill, document.createTextNode(`${tier.name} (${tier.count})`))
+        group.appendChild(groupHead)
+
+        const strip = document.createElement('div')
+        Object.assign(strip.style, {
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '5px',
+        })
+        for (const item of tier.urls) {
+          const thumb = document.createElement('img')
+          thumb.src = upgradeAnimeCover(item.src)
+          thumb.crossOrigin = 'anonymous'
+          Object.assign(thumb.style, {
+            width: '46px',
+            height: '65px',
+            objectFit: 'cover',
+            borderRadius: '5px',
+            display: 'block',
+          })
+          strip.appendChild(thumb)
+        }
+        group.appendChild(strip)
+        wallSec.appendChild(group)
+      }
+      card.appendChild(wallSec)
+    }
+
+    // 8. Footer
+    const footer = document.createElement('div')
+    Object.assign(footer.style, {
+      marginTop: '14px',
+      paddingTop: '10px',
+      borderTop: `1px solid ${theme.rowBorder}`,
+      display: 'flex',
+      justifyContent: 'space-between',
+      fontSize: '11px',
+      color: theme.watermark,
+    })
+    footer.append(
+      Object.assign(document.createElement('span'), { textContent: 'AnimeTierList · 动画信息来自番组计划' }),
+      Object.assign(document.createElement('span'), { textContent: dateStr }),
+    )
+    card.appendChild(footer)
+
+    await convertImagesToBase64(card)
+
+    const dataUrl = await toPng(card, {
+      backgroundColor: theme.bgColor || theme.bg,
+      pixelRatio: Math.min(2, window.devicePixelRatio || 2),
+      skipAutoScale: true,
+      cacheBust: true,
+    })
+
+    if (seq === renderSeq) {
+      exportedReportUrl.value = dataUrl
+      if (isInitialOpen) {
+        showToast('年度报告已生成，可复制或下载保存', 'success')
+      }
+    }
+  } catch (e) {
+    console.error('生成年度报告失败:', e)
+    showToast('年度报告生成失败，请检查网络后重试', 'error', 4000)
+  } finally {
+    document.body.removeChild(container)
+    exportingImage.value = false
+    if (queuedRender) {
+      queuedRender = false
+      scheduleRender()
+    }
+  }
 }
 
 async function renderImage() {
@@ -342,7 +948,7 @@ async function renderImage() {
 
     clone
       .querySelectorAll(
-        '.row-controls, .settings, .empty-row-hint, .add-tier-row, .poster-quick-actions, .poster-note-badge, .summary-note-editor',
+        '.row-controls, .settings, .empty-row-hint, .add-tier-row, .poster-quick-actions, .poster-note-badge, .summary-note-editor, .tier-dist-bar',
       )
       .forEach(el => {
         el.style.display = 'none'
@@ -578,38 +1184,7 @@ async function renderImage() {
     footer.append(leftMark, rightMark)
     clone.appendChild(footer)
 
-    const images = clone.querySelectorAll('img')
-    const tasks = Array.from(images).map(async img => {
-      const src = img.src
-      if (!src || src.startsWith('data:')) return
-      const cached = imageDataCache.get(src)
-      if (cached) {
-        img.removeAttribute('srcset')
-        img.src = cached
-        return
-      }
-      img.removeAttribute('srcset')
-      img.setAttribute('loading', 'eager')
-      try {
-        const base64Url = await fetchAsDataUrl(src)
-        imageDataCache.set(src, base64Url)
-        img.src = base64Url
-      } catch {
-        const id = animeCoverSubjectId(src)
-        const fallbackUrl = id ? animeCoverUrl(id) : ''
-        if (fallbackUrl && fallbackUrl !== src) {
-          try {
-            const fallbackBase64 = await fetchAsDataUrl(fallbackUrl)
-            imageDataCache.set(src, fallbackBase64)
-            img.src = fallbackBase64
-          } catch (err) {
-            console.warn('图片转为 Base64 失败，将尝试使用原链接:', src, err)
-          }
-        }
-      }
-    })
-
-    await Promise.all(tasks)
+    await convertImagesToBase64(clone)
 
     const dataUrl = await toPng(clone, {
       backgroundColor: theme.bgColor || theme.bg,
@@ -632,25 +1207,40 @@ async function renderImage() {
     exportingImage.value = false
     if (queuedRender) {
       queuedRender = false
-      renderImage()
+      scheduleRender()
     }
   }
 }
 
+function activeDataUrl() {
+  return activeTab.value === 'report' ? exportedReportUrl.value : exportedImageUrl.value
+}
+
 function downloadExportedImage() {
-  if (!exportedImageUrl.value) return
+  downloadActiveImage()
+}
+
+function downloadActiveImage() {
+  const url = activeDataUrl()
+  if (!url) return
   const safeTitle = (store.boardTitle || '年度动画分级').replace(/[\\/:*?"<>|]/g, '_')
+  const suffix = activeTab.value === 'report' ? '_年度报告' : ''
   const link = document.createElement('a')
-  link.href = exportedImageUrl.value
-  link.download = `${safeTitle}_${Date.now()}.png`
+  link.href = url
+  link.download = `${safeTitle}${suffix}_${Date.now()}.png`
   link.click()
   showToast('已开始下载 PNG 图片', 'success')
 }
 
 async function copyExportedImage() {
-  if (!exportedImageUrl.value) return
+  return copyActiveImage()
+}
+
+async function copyActiveImage() {
+  const url = activeDataUrl()
+  if (!url) return
   try {
-    const response = await fetch(exportedImageUrl.value)
+    const response = await fetch(url)
     const blob = await response.blob()
     await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
     showToast('图片已复制到剪贴板', 'success')
@@ -689,7 +1279,7 @@ function onKeydown(event) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  nextTick(renderImage)
+  nextTick(scheduleRender)
 })
 
 onBeforeUnmount(() => {

@@ -222,7 +222,7 @@
 				<button
 					type="button"
 					class="btn btn-primary"
-					@click="openExportPreview"
+					@click="openExportPreview('image')"
 				>
 					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -236,6 +236,7 @@
 			<div v-show="activeMenu === 'share'" class="toolbar-drawer">
 				<div class="drawer-group">
 					<span class="drawer-label">导出与联动</span>
+					<button type="button" class="btn btn-soft btn-sm" @click="openExportPreview('report')">生成年度报告</button>
 					<button type="button" class="btn btn-soft btn-sm" @click="copyShareLink">复制分享链接</button>
 					<button type="button" class="btn btn-soft btn-sm" @click="openCodeShare">生成分享码</button>
 					<button type="button" class="btn btn-soft btn-sm" @click="savejson">导出 JSON</button>
@@ -307,6 +308,7 @@
 			v-if="ifExportModal"
 			:target-element="$refs.imageRankTable"
 			:show-writer="iwriter"
+			:initial-tab="exportInitialTab"
 			@close="ifExportModal = false"
 		/>
 
@@ -350,6 +352,18 @@
 						:style="{ width: Math.max(9, Math.min(20, (store.writerName?.length || 0) + 2)) + 'rem' }"
 					>
 				</div>
+			</div>
+			<div v-if="hasRankedItems" class="tier-dist-bar" aria-label="各档位作品占比">
+				<div class="tier-dist-track">
+					<span
+						v-for="tier in tierDistribution"
+						:key="tier.index"
+						class="tier-dist-seg"
+						:style="{ flexGrow: tier.count, backgroundColor: tier.color }"
+						:title="`${tier.name}：${tier.count} 部 (${tier.share}%)`"
+					></span>
+				</div>
+				<span class="tier-dist-caption">已分级 {{ rankedTotalCount }} 部</span>
 			</div>
 			<template v-for="rankitem in store.ranklist" :key="rankitem.index">
 				<ImageRankTable
@@ -438,6 +452,20 @@
 					</template>
 				</div>
 			</div>
+			<div v-if="!hasRankedItems && !poolPosters.length && !editingPool" class="quick-start-strip">
+				<button type="button" class="quick-start-card" @click="openBangumiImport">
+					<strong>从 Bangumi 一键导入</strong>
+					<span>拉取个人看过 / 在看动画，可选按评分自动分档</span>
+				</button>
+				<button type="button" class="quick-start-card" @click="handleopensearchbox">
+					<strong>浏览 / 搜索 2026 新番</strong>
+					<span>支持季度新番、剧场版，或粘贴 Bangumi 链接直达</span>
+				</button>
+				<button type="button" class="quick-start-card" @click="loadSampleAnime">
+					<strong>载入 2026 热门示例</strong>
+					<span>一键放入 8 部热门动画，立刻体验拖拽或快速分档</span>
+				</button>
+			</div>
 			<SortableImageList
 				ref="sortableImageList"
 				:editing="editingPool"
@@ -460,6 +488,7 @@ import BangumiImportModal from '@/components/BangumiImportModal.vue';
 import PosterActionModal from '@/components/PosterActionModal.vue';
 import QuickRankModal from '@/components/QuickRankModal.vue';
 import TierExportModal from '@/components/TierExportModal.vue';
+import { animeCoverUrl } from '@/utils/animeApi.js';
 import { syncTierToTop20 } from '@/utils/gridBridge.js';
 import { TIER_PRESETS, store } from '@/utils/store.js';
 import { canRedo, canUndo, initTierHistory, redo, undo } from '@/utils/tierHistory.js';
@@ -520,6 +549,7 @@ export default {
 			ifBangumiImport: false,
 			ifQuickRank: false,
 			ifExportModal: false,
+			exportInitialTab: 'image',
 			inspectedPoster: null,
 			activeMenu: null,
 			ifcodeshare: false,
@@ -555,6 +585,22 @@ export default {
 		},
 		hasRankedItems() {
 			return this.store.ranklist.slice(1).some(row => row.urls.length > 0);
+		},
+		rankedTotalCount() {
+			return this.store.ranklist.slice(1).reduce((sum, row) => sum + (row.urls?.length || 0), 0);
+		},
+		tierDistribution() {
+			const total = this.rankedTotalCount;
+			return this.store.ranklist
+				.slice(1)
+				.filter(row => (row.urls?.length || 0) > 0)
+				.map(row => ({
+					index: row.index,
+					name: row.name || '未命名',
+					color: row.color || '#FFD166',
+					count: row.urls.length,
+					share: total ? Math.round((row.urls.length / total) * 100) : 0,
+				}));
 		},
 		sharedLinkItemCount() {
 			if (!this.pendingShareImport?.ranklist) return 0;
@@ -821,9 +867,31 @@ export default {
 		handleclosesearchbox() {
 			this.ifsearch = false;
 		},
-		openExportPreview() {
+		openExportPreview(tab = 'image') {
 			this.activeMenu = null;
+			this.exportInitialTab = typeof tab === 'string' ? tab : 'image';
 			this.ifExportModal = true;
+		},
+		loadSampleAnime() {
+			const samples = [
+				{ id: 604826, title: '超辉夜姬！' },
+				{ id: 515759, title: '葬送的芙莉莲 第二季' },
+				{ id: 622206, title: '尼古喵喵' },
+				{ id: 501963, title: '无职转生 第三季 ～到了异世界就拿出真本事～' },
+				{ id: 443831, title: 'Fate/strange Fake' },
+				{ id: 554779, title: '学生会也有洞！' },
+				{ id: 525565, title: '相反的你和我' },
+				{ id: 472741, title: '咒术回战 死灭回游 前篇' },
+			];
+			let added = 0;
+			for (const anime of samples) {
+				if (store.hasPoster(anime.id)) continue;
+				store.AddNewAnime(animeCoverUrl(anime.id), anime.title);
+				added++;
+			}
+			if (added) {
+				showToast(`已载入 ${added} 部 2026 热门示例动画，可拖拽或点击「快速分档」体验`, 'success');
+			}
 		},
 		savejson() {
 			const json = store.DumpJson();
@@ -1555,6 +1623,75 @@ export default {
 	box-shadow: 0 0 0 3px rgba(35, 111, 134, 0.1);
 }
 
+.tier-dist-bar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.tier-dist-track {
+	flex: 1;
+	display: flex;
+	height: 7px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: #eef2f6;
+	gap: 2px;
+}
+
+.tier-dist-seg {
+	min-width: 6px;
+	height: 100%;
+	transition: flex-grow 0.2s ease;
+}
+
+.tier-dist-caption {
+	color: #64748b;
+	font-size: 12px;
+	font-weight: 700;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.quick-start-strip {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.quick-start-card {
+	display: grid;
+	gap: 4px;
+	padding: 12px 14px;
+	border: 1px solid rgba(35, 111, 134, 0.18);
+	border-radius: 11px;
+	background: #f5fafb;
+	color: #192638;
+	text-align: left;
+	cursor: pointer;
+	transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.quick-start-card:hover {
+	transform: translateY(-1px);
+	border-color: var(--ranking-accent);
+	background: #eaf5f7;
+}
+
+.quick-start-card strong {
+	color: #19596d;
+	font-size: 14px;
+	font-weight: 800;
+}
+
+.quick-start-card span {
+	color: #5b6b7f;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
 .add-tier-row {
 	display: flex;
 	align-items: center;
@@ -1755,6 +1892,10 @@ export default {
 
 	.board-title-input {
 		font-size: 20px;
+	}
+
+	.quick-start-strip {
+		grid-template-columns: 1fr;
 	}
 }
 </style>

@@ -1,5 +1,6 @@
 import {
     animeBrowseFilters,
+    animeCoverSubjectId,
     animeCoverUrl as getCoverURLById,
     animeDisplayCoverUrl,
     animePreviewUrl,
@@ -10,6 +11,7 @@ import {
     searchBangumiAnime,
 } from './animeApi.js';
 import { readBrowserData, saveBrowserData, storageAllowed } from './browserStorage.js';
+import { store } from './store.js';
 import { showToast } from './toast.js';
 
 const htmlEl = document.documentElement;
@@ -340,6 +342,7 @@ export default class AnimeGrid {
             <button class="ui-btn current" type="submit">搜索</button>
         </form>
         <div class="grid-browse-filters" role="group" aria-label="浏览动画">
+            <button class="ui-btn filter-chip" type="button" data-anime-browse="my-tier" aria-pressed="false">我的分组</button>
             ${animeBrowseFilters.map(filter => `<button class="ui-btn filter-chip" type="button" data-anime-browse="${filter.id}" aria-pressed="false">${filter.label}</button>`).join('')}
         </div>
         <p class="grid-search-status" role="status" hidden></p>
@@ -471,9 +474,33 @@ export default class AnimeGrid {
         this.resetAnimeList(gridSuggestions);
     }
 
+    getTierAnimeItems() {
+        const rows = [...store.ranklist.slice(1), store.ranklist[0]].filter(Boolean);
+        const items = [];
+        const seen = new Set();
+        for (const row of rows) {
+            for (const poster of row.urls || []) {
+                const id = animeCoverSubjectId(poster?.src);
+                if (!id || seen.has(id)) continue;
+                seen.add(id);
+                items.push({ id, title: poster.title || '未命名动画' });
+            }
+        }
+        return items;
+    }
+
     showBrowse(id) {
         if (this.browseFilter?.id === id) {
             return this.showSuggestions();
+        }
+        if (id === 'my-tier') {
+            this.submittedKeyword = '';
+            return this.loadSearchResults(() => Promise.resolve(this.getTierAnimeItems()), {
+                id: 'my-tier',
+                title: store.boardTitle || '当前动画分组',
+                sortLabel: '按档位顺序',
+                emptyText: '当前动画分组里还没有番组计划动画。',
+            });
         }
         const filter = animeBrowseFilters.find(item => item.id === id);
         if (!filter) return;
@@ -505,7 +532,7 @@ export default class AnimeGrid {
             const animes = await load();
             if (this.searchRequest !== request) return;
             this.resetAnimeList(animes);
-            const emptyMessage = filter ? '这个分类暂时没有动画。' : '没有找到动画，试试其他片名。';
+            const emptyMessage = filter?.emptyText || (filter ? '这个分类暂时没有动画。' : '没有找到动画，试试其他片名。');
             const count = `共 ${animes.length} 部`;
             this.setSearchStatus(
                 animes.length ? [filter?.title, filter?.sortLabel, count].filter(Boolean).join(' · ') : emptyMessage,

@@ -117,7 +117,30 @@
                 </div>
               </div>
 
-              <div class="collection-grid">
+              <div class="results-filter-bar">
+                <input
+                  v-model="resultSearch"
+                  type="search"
+                  class="result-search-input"
+                  aria-label="在记录中筛选片名或短评"
+                  placeholder="筛选片名或短评…"
+                >
+                <select v-model="sortBy" class="year-select" aria-label="排序方式">
+                  <option value="updated">按标记时间</option>
+                  <option value="rate">按个人评分</option>
+                  <option value="date">按播出日期</option>
+                </select>
+                <label class="hide-existing-toggle">
+                  <input v-model="hideExisting" type="checkbox">
+                  <span>仅看未导入</span>
+                </label>
+              </div>
+
+              <div v-if="!displayedRecords.length" class="status-box">
+                <span>当前筛选下没有可显示的记录。</span>
+              </div>
+
+              <div v-else class="collection-grid">
                 <button
                   v-for="item in visibleRecords"
                   :key="item.id"
@@ -243,6 +266,9 @@ const progressText = ref('正在读取 Bangumi 收藏记录…')
 const errorMessage = ref('')
 const PAGE_BATCH = 48
 const visibleLimit = ref(PAGE_BATCH)
+const resultSearch = ref('')
+const sortBy = ref('updated')
+const hideExisting = ref(false)
 const rawRecords = ref([])
 const selectedIds = reactive(new Set())
 const importMode = ref('pool')
@@ -263,8 +289,27 @@ const filteredRecords = computed(() => {
   })
 })
 
-const visibleRecords = computed(() => filteredRecords.value.slice(0, visibleLimit.value))
-const remainingCount = computed(() => Math.max(0, filteredRecords.value.length - visibleLimit.value))
+const displayedRecords = computed(() => {
+  const term = resultSearch.value.trim().toLowerCase()
+  const list = filteredRecords.value.filter(item => {
+    if (hideExisting.value && existingIds.value.has(item.id)) return false
+    if (!term) return true
+    return (
+      (item.title || '').toLowerCase().includes(term) ||
+      (item.comment || '').toLowerCase().includes(term)
+    )
+  })
+  if (sortBy.value === 'rate') {
+    return [...list].sort((a, b) => (b.rate || 0) - (a.rate || 0) || (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+  }
+  if (sortBy.value === 'date') {
+    return [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.rate || 0) - (a.rate || 0))
+  }
+  return list
+})
+
+const visibleRecords = computed(() => displayedRecords.value.slice(0, visibleLimit.value))
+const remainingCount = computed(() => Math.max(0, displayedRecords.value.length - visibleLimit.value))
 const existingMatchCount = computed(() =>
   filteredRecords.value.filter(item => existingIds.value.has(item.id)).length,
 )
@@ -284,7 +329,7 @@ function toggleType(type) {
 
 function applyDefaultSelection() {
   selectedIds.clear()
-  for (const item of filteredRecords.value) {
+  for (const item of displayedRecords.value) {
     if (!existingIds.value.has(item.id)) {
       selectedIds.add(item.id)
     }
@@ -294,6 +339,10 @@ function applyDefaultSelection() {
 watch(filteredRecords, () => {
   visibleLimit.value = PAGE_BATCH
   if (hasFetched.value) applyDefaultSelection()
+})
+
+watch([resultSearch, sortBy, hideExisting], () => {
+  visibleLimit.value = PAGE_BATCH
 })
 
 async function fetchCollections() {
@@ -360,7 +409,13 @@ function confirmImport() {
   let imported = 0
   let autoRanked = 0
 
-  for (const item of filteredRecords.value) {
+  const sourceList = [...filteredRecords.value].sort((a, b) => {
+    if (sortBy.value === 'rate') return (b.rate || 0) - (a.rate || 0)
+    if (sortBy.value === 'date') return (b.date || '').localeCompare(a.date || '')
+    return 0
+  })
+
+  for (const item of sourceList) {
     if (!selectedIds.has(item.id)) continue
     const targetRow = importMode.value === 'by-rating' ? mapRatingToTierIndex(item.rate, tierCount) : 0
     const note = syncComments.value ? item.comment : ''
@@ -641,6 +696,41 @@ onBeforeUnmount(() => {
 .results-quick-btns {
   display: flex;
   gap: 6px;
+}
+
+.results-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-search-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ranking-line, #dce4eb);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #192638;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.result-search-input:focus {
+  border-color: var(--ranking-accent, #236f86);
+}
+
+.hide-existing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #425268;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .mini-btn {
