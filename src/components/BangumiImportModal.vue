@@ -117,7 +117,7 @@
                 </div>
               </div>
 
-              <div class="results-filter-bar">
+              <div v-if="filteredRecords.length > 8" class="results-filter-bar">
                 <input
                   v-model="resultSearch"
                   type="search"

@@ -1,7 +1,7 @@
 <template>
 	<main class="ranking-shell ranking-surface">
-		<section class="board-bar" aria-label="榜单与模板管理">
-			<div class="board-bar-left">
+		<section class="toolbar" aria-label="工具栏">
+			<div class="toolbar-left">
 				<div class="dropdown-wrap">
 					<button
 						type="button"
@@ -12,7 +12,7 @@
 					>
 						<span class="board-dot" aria-hidden="true"></span>
 						<span class="board-name-ellipsis">{{ store.boardTitle || '动画分组' }}</span>
-						<span class="board-count-pill">{{ boardsList.length }} 份榜单</span>
+						<span v-if="boardsList.length > 1" class="board-count-pill">{{ boardsList.length }} 份</span>
 						<span class="chevron" aria-hidden="true">▾</span>
 					</button>
 
@@ -61,44 +61,6 @@
 					</div>
 				</div>
 
-				<div class="dropdown-wrap">
-					<button
-						type="button"
-						class="preset-trigger-btn"
-						:class="{ active: activeMenu === 'presets' }"
-						:aria-expanded="activeMenu === 'presets'"
-						@click="toggleMenu('presets')"
-					>
-						<span>档位模板</span>
-						<span class="chevron" aria-hidden="true">▾</span>
-					</button>
-					<div v-if="activeMenu === 'presets'" class="dropdown-panel presets-panel">
-						<div class="panel-head">
-							<strong>一键切换档位风格</strong>
-						</div>
-						<button
-							v-for="preset in tierPresets"
-							:key="preset.id"
-							type="button"
-							class="preset-option"
-							@click="handleApplyPreset(preset)"
-						>
-							<span class="preset-title">{{ preset.label }}</span>
-							<span class="preset-swatches">
-								<span
-									v-for="(row, rIdx) in preset.rows"
-									:key="rIdx"
-									class="preset-swatch"
-									:style="{ backgroundColor: row.color }"
-									:title="row.name"
-								></span>
-							</span>
-						</button>
-					</div>
-				</div>
-			</div>
-
-			<div class="board-bar-right">
 				<div class="history-group" role="group" aria-label="撤销与重做">
 					<button
 						type="button"
@@ -112,7 +74,6 @@
 							<polyline points="9 14 4 9 9 4" />
 							<path d="M20 20v-7a4 4 0 0 0-4-4H4" />
 						</svg>
-						<span>撤销</span>
 					</button>
 					<button
 						type="button"
@@ -126,77 +87,49 @@
 							<polyline points="15 14 20 9 15 4" />
 							<path d="M4 20v-7a4 4 0 0 1 4-4h12" />
 						</svg>
-						<span>重做</span>
 					</button>
 				</div>
-			</div>
-		</section>
 
-		<section class="toolbar" aria-label="工具栏">
-			<div class="toolbar-toggles" role="group" aria-label="显示选项">
-				<button
-					type="button"
-					class="pill-toggle"
-					:class="{ active: store.showTitles }"
-					:aria-pressed="store.showTitles"
-					@click="store.showTitles = !store.showTitles"
-				>
-					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M4 7V4h16v3" />
-						<path d="M9 20h6" />
-						<path d="M12 4v16" />
-					</svg>
-					<span>显示片名</span>
-				</button>
-				<button
-					type="button"
-					class="pill-toggle"
-					:class="{ active: store.compactMode }"
-					:aria-pressed="store.compactMode"
-					@click="store.compactMode = !store.compactMode"
-				>
-					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<rect x="3" y="3" width="7" height="7" rx="1" />
-						<rect x="14" y="3" width="7" height="7" rx="1" />
-						<rect x="3" y="14" width="7" height="7" rx="1" />
-						<rect x="14" y="14" width="7" height="7" rx="1" />
-					</svg>
-					<span>紧凑海报</span>
-				</button>
-				<button
-					type="button"
-					class="pill-toggle"
-					:class="{ active: iwriter }"
-					:aria-pressed="iwriter"
-					@click="toggleWriter"
-				>
-					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-						<circle cx="12" cy="7" r="4" />
-					</svg>
-					<span>填表人</span>
-				</button>
-				<button
-					type="button"
-					class="pill-toggle"
-					:class="{ active: Boolean(store.summaryNote) || showSummaryEditor }"
-					:aria-pressed="Boolean(store.summaryNote) || showSummaryEditor"
-					@click="openAiRoast"
-				>
-					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z" />
-					</svg>
-					<span>AI 锐评</span>
-				</button>
+				<div class="toolbar-toggles" role="group" aria-label="显示选项">
+					<button
+						type="button"
+						class="pill-toggle"
+						:class="{ active: store.showTitles }"
+						:aria-pressed="store.showTitles"
+						@click="store.showTitles = !store.showTitles"
+					>
+						<span>片名</span>
+					</button>
+					<button
+						type="button"
+						class="pill-toggle"
+						:class="{ active: store.compactMode }"
+						:aria-pressed="store.compactMode"
+						@click="store.compactMode = !store.compactMode"
+					>
+						<span>紧凑</span>
+					</button>
+					<button
+						type="button"
+						class="pill-toggle"
+						:class="{ active: iwriter }"
+						:aria-pressed="iwriter"
+						@click="toggleWriter"
+					>
+						<span>填表人</span>
+					</button>
+				</div>
 			</div>
 
 			<div class="toolbar-actions">
 				<button
 					type="button"
 					class="btn btn-soft"
-					@click="openBangumiImport"
+					:class="{ active: Boolean(store.summaryNote) || showSummaryEditor }"
+					:aria-pressed="Boolean(store.summaryNote) || showSummaryEditor"
+					@click="openAiRoast"
 				>
-					<span>Bangumi 导入</span>
+					<span>✦ AI 锐评</span>
 				</button>
 
 				<button
@@ -206,17 +139,7 @@
 					:aria-expanded="activeMenu === 'share'"
 					@click="toggleMenu('share')"
 				>
-					<span>备份与分享</span>
-				</button>
-
-				<button
-					type="button"
-					class="btn"
-					:class="confirmingClear ? 'btn-danger' : 'btn-danger-soft'"
-					:disabled="!hasRankedItems"
-					@click="handleClearClick"
-				>
-					<span>{{ confirmingClear ? '确认清空分级？' : '清空分级' }}</span>
+					<span>更多 ▾</span>
 				</button>
 
 				<button
@@ -229,28 +152,50 @@
 						<polyline points="7 10 12 15 17 10" />
 						<line x1="12" y1="15" x2="12" y2="3" />
 					</svg>
-					<span>导出 / 总结</span>
+					<span>导出</span>
 				</button>
 			</div>
 
 			<div v-show="activeMenu === 'share'" class="toolbar-drawer">
 				<div class="drawer-group">
-					<span class="drawer-label">导出与联动</span>
-					<button type="button" class="btn btn-soft btn-sm" @click="openExportPreview('report')">生成年度报告</button>
-					<button type="button" class="btn btn-soft btn-sm" @click="copyShareLink">复制分享链接</button>
-					<button type="button" class="btn btn-soft btn-sm" @click="openCodeShare">生成分享码</button>
-					<button type="button" class="btn btn-soft btn-sm" @click="savejson">导出 JSON</button>
-					<button type="button" class="btn btn-soft btn-sm" :disabled="!hasRankedItems" @click="syncToTop20Grid">同步到 Top 20 格子</button>
+					<span class="drawer-label">档位模板</span>
+					<button
+						v-for="preset in tierPresets"
+						:key="preset.id"
+						type="button"
+						class="btn btn-soft btn-sm preset-chip-btn"
+						@click="handleApplyPreset(preset)"
+					>
+						<span class="preset-dot" :style="{ backgroundColor: preset.rows[0]?.color }"></span>
+						<span>{{ preset.label }}</span>
+					</button>
 				</div>
 				<div class="drawer-divider" aria-hidden="true"></div>
 				<div class="drawer-group">
-					<span class="drawer-label">导入</span>
-					<button type="button" class="btn btn-soft btn-sm" @click="openCodeImport">导入分享码 / 链接</button>
+					<span class="drawer-label">分享与备份</span>
+					<button type="button" class="btn btn-soft btn-sm" @click="copyShareLink">复制链接</button>
+					<button type="button" class="btn btn-soft btn-sm" @click="openCodeShare">分享码</button>
+					<button type="button" class="btn btn-soft btn-sm" @click="savejson">导出 JSON</button>
+					<button type="button" class="btn btn-soft btn-sm" @click="openCodeImport">导入分享码</button>
 					<label class="btn btn-soft btn-sm file">
 						<input type="file" @change="handleFileUpload" accept=".json" />
 						<span>导入 JSON</span>
 					</label>
+					<button type="button" class="btn btn-soft btn-sm" :disabled="!hasRankedItems" @click="syncToTop20Grid">同步到 Top 20</button>
 				</div>
+				<template v-if="hasRankedItems">
+					<div class="drawer-divider" aria-hidden="true"></div>
+					<div class="drawer-group">
+						<button
+							type="button"
+							class="btn btn-sm"
+							:class="confirmingClear ? 'btn-danger' : 'btn-danger-soft'"
+							@click="handleClearClick"
+						>
+							<span>{{ confirmingClear ? '确认清空分级？' : '清空分级' }}</span>
+						</button>
+					</div>
+				</template>
 			</div>
 		</section>
 
@@ -364,7 +309,6 @@
 						:title="`${tier.name}：${tier.count} 部 (${tier.share}%)`"
 					></span>
 				</div>
-				<span class="tier-dist-caption">已分级 {{ rankedTotalCount }} 部</span>
 			</div>
 			<template v-for="rankitem in store.ranklist" :key="rankitem.index">
 				<ImageRankTable
@@ -410,7 +354,7 @@
 					</div>
 					<span v-if="editingPool" class="pool-sub" role="status">已选 {{ selectedPoolCount }} 张</span>
 				</div>
-				<div class="pool-actions">
+				<div v-if="hasRankedItems || poolPosters.length || editingPool" class="pool-actions">
 					<div v-if="!editingPool && poolPosters.length > 6" class="pool-filter-box">
 						<input
 							v-model="poolFilter"
@@ -451,12 +395,12 @@
 						</button>
 						<label class="btn btn-soft btn-sm file">
 							<input type="file" accept="image/*" multiple @change="handleLocalImageUpload" />
-							<span>上传本地图</span>
+							<span>上传图</span>
 						</label>
 						<button
+							v-if="poolPosters.length"
 							type="button"
 							class="btn btn-soft btn-sm"
-							:disabled="!poolPosters.length"
 							@click="editingPool = true"
 						>
 							批量管理
@@ -479,6 +423,7 @@
 				</button>
 			</div>
 			<SortableImageList
+				v-else
 				ref="sortableImageList"
 				:editing="editingPool"
 				:selected-posters="selectedPoolPosters"
@@ -701,7 +646,7 @@ export default {
 			}
 		},
 		onWindowClick(event) {
-			if ((this.activeMenu === 'boards' || this.activeMenu === 'presets') && !event.target.closest('.dropdown-wrap')) {
+			if (this.activeMenu === 'boards' && !event.target.closest('.dropdown-wrap')) {
 				this.activeMenu = null;
 			}
 		},
@@ -1078,17 +1023,7 @@ export default {
 </script>
 
 <style scoped>
-.board-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px 14px;
-	margin-bottom: 10px;
-}
-
-.board-bar-left,
-.board-bar-right {
+.toolbar-left {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -1100,37 +1035,39 @@ export default {
 }
 
 .board-switcher-btn,
-.preset-trigger-btn,
 .icon-tool-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 7px;
+	justify-content: center;
+	gap: 6px;
 	min-height: 36px;
-	padding: 0 12px;
-	border: 1px solid rgba(31, 41, 55, 0.1);
-	border-radius: 10px;
-	background: #ffffff;
+	padding: 0 11px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 9px;
+	background: #f8fafc;
 	color: #192638;
 	font: inherit;
 	font-size: 13px;
 	font-weight: 700;
 	cursor: pointer;
-	box-shadow: 0 1px 4px rgba(25, 38, 56, 0.04);
 	transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
+.icon-tool-btn {
+	width: 34px;
+	padding: 0;
+}
+
 .board-switcher-btn:hover,
-.preset-trigger-btn:hover,
 .icon-tool-btn:hover:not(:disabled),
-.board-switcher-btn.active,
-.preset-trigger-btn.active {
+.board-switcher-btn.active {
 	border-color: rgba(35, 111, 134, 0.36);
 	background: #eef7f8;
 	color: var(--ranking-accent-hover);
 }
 
 .icon-tool-btn:disabled {
-	opacity: 0.42;
+	opacity: 0.38;
 	cursor: not-allowed;
 }
 
@@ -1143,16 +1080,16 @@ export default {
 }
 
 .board-name-ellipsis {
-	max-width: 170px;
+	max-width: 150px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .board-count-pill {
-	padding: 1px 7px;
+	padding: 1px 6px;
 	border-radius: 999px;
-	background: #eef4f7;
+	background: #e6eef2;
 	color: #425268;
 	font-size: 11px;
 	font-weight: 700;
@@ -1176,8 +1113,15 @@ export default {
 	box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
 }
 
-.presets-panel {
-	width: min(260px, calc(100vw - 40px));
+.preset-chip-btn {
+	gap: 6px;
+}
+
+.preset-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	flex: none;
 }
 
 .panel-head {
@@ -1300,43 +1244,9 @@ export default {
 	min-width: 0;
 }
 
-.preset-option {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 8px 10px;
-	margin-top: 4px;
-	border: 1px solid rgba(31, 41, 55, 0.08);
-	border-radius: 9px;
-	background: #f8fafc;
-	color: #192638;
-	font: inherit;
-	font-size: 13px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-.preset-option:hover {
-	border-color: var(--ranking-accent);
-	background: #eef7f8;
-}
-
-.preset-swatches {
-	display: flex;
-	gap: 3px;
-}
-
-.preset-swatch {
-	width: 11px;
-	height: 11px;
-	border-radius: 3px;
-}
-
 .history-group {
 	display: flex;
-	gap: 6px;
+	gap: 4px;
 }
 
 .summary-note-editor {
@@ -1658,16 +1568,12 @@ export default {
 }
 
 .tier-dist-bar {
-	display: flex;
-	align-items: center;
-	gap: 10px;
 	margin-bottom: 10px;
 }
 
 .tier-dist-track {
-	flex: 1;
 	display: flex;
-	height: 7px;
+	height: 5px;
 	overflow: hidden;
 	border-radius: 999px;
 	background: #eef2f6;
@@ -1678,14 +1584,6 @@ export default {
 	min-width: 6px;
 	height: 100%;
 	transition: flex-grow 0.2s ease;
-}
-
-.tier-dist-caption {
-	color: #64748b;
-	font-size: 12px;
-	font-weight: 700;
-	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
 }
 
 .quick-start-strip {

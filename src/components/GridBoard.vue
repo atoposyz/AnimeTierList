@@ -39,17 +39,18 @@
 
         <div class="grid-action-group">
           <button
+            v-if="canUndo || filledCount > 0"
             type="button"
-            class="grid-ctrl-btn"
+            class="grid-ctrl-btn icon-only"
             :disabled="!canUndo"
             title="撤销上一步 (Ctrl+Z)"
+            aria-label="撤销"
             @click="handleUndo"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="9 14 4 9 9 4" />
               <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
             </svg>
-            <span>撤销</span>
           </button>
 
           <button
@@ -65,7 +66,7 @@
               <polyline points="7 23 3 19 7 15" />
               <path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
-            <span>{{ swapMode ? '退出交换' : '交换位置' }}</span>
+            <span>{{ swapMode ? '退出交换' : '交换' }}</span>
           </button>
 
           <button
@@ -74,26 +75,26 @@
             class="grid-ctrl-btn"
             @click="pullFromTierBoard"
           >
-            <span>从分组导入前 20</span>
+            <span>导入前 20</span>
           </button>
 
           <button
+            v-if="filledCount > 0"
             type="button"
             class="grid-ctrl-btn"
-            :disabled="filledCount === 0"
             @click="copyGridShareLink"
           >
-            <span>复制分享链接</span>
+            <span>分享链接</span>
           </button>
 
           <button
+            v-if="filledCount > 0"
             type="button"
             class="grid-ctrl-btn"
             :class="confirmingClear ? 'danger' : 'danger-soft'"
-            :disabled="filledCount === 0"
             @click="handleClearAll"
           >
-            <span>{{ confirmingClear ? '确认清空全部？' : '清空' }}</span>
+            <span>{{ confirmingClear ? '确认清空？' : '清空' }}</span>
           </button>
 
           <button

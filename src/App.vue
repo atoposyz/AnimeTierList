@@ -40,7 +40,7 @@
           </span>
           <h1>{{ route.meta.title }}</h1>
         </div>
-        <div v-if="!route.meta.grid" class="header-stats">
+        <div v-if="!route.meta.grid && rankedCount + waitingCount > 0" class="header-stats">
           <span class="stat-pill">
             <strong>{{ rankedCount }}</strong>
             <span>已分级</span>

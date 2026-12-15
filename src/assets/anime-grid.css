@@ -172,6 +172,11 @@ html[data-no-scroll="true"] {
     transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.grid-ctrl-btn.icon-only {
+    width: 36px;
+    padding: 0;
+}
+
 .grid-ctrl-btn:hover:not(:disabled) {
     background: #dff0f2;
     border-color: rgba(35, 111, 134, 0.36);
