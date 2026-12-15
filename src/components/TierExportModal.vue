@@ -50,7 +50,7 @@
                 >
                   <span
                     class="export-theme-swatch"
-                    :style="{ backgroundColor: theme.bg, borderColor: theme.rowBorder }"
+                    :style="{ background: theme.swatch || theme.bg, borderColor: theme.swatchBorder || theme.rowBorder }"
                   ></span>
                   <span>{{ theme.label }}</span>
                 </button>
@@ -96,7 +96,8 @@
             <div
               class="export-preview-frame"
               :class="{
-                'is-dark-preview': displayedImageMeta.theme === 'dark' || displayedImageMeta.theme === 'twilight',
+                'is-dark-preview': displayedImageMeta.theme === 'dark',
+                'is-twilight-preview': displayedImageMeta.theme === 'twilight',
                 'is-mobile-preview': displayedImageMeta.layout === 'mobile',
               }"
             >
@@ -134,7 +135,7 @@
                 >
                   <span
                     class="export-theme-swatch"
-                    :style="{ backgroundColor: theme.bg, borderColor: theme.rowBorder }"
+                    :style="{ background: theme.swatch || theme.bg, borderColor: theme.swatchBorder || theme.rowBorder }"
                   ></span>
                   <span>{{ theme.label }}</span>
                 </button>
@@ -156,7 +157,10 @@
           <div class="export-preview-stage">
             <div
               class="export-preview-frame is-mobile-preview"
-              :class="{ 'is-dark-preview': displayedReportMeta.theme === 'dark' || displayedReportMeta.theme === 'twilight' }"
+              :class="{
+                'is-dark-preview': displayedReportMeta.theme === 'dark',
+                'is-twilight-preview': displayedReportMeta.theme === 'twilight',
+              }"
             >
               <img v-if="exportedReportUrl" :src="exportedReportUrl" alt="年度动画总结报告">
               <div v-else class="export-loading-placeholder">正在生成年度报告长图…</div>
@@ -273,25 +277,32 @@ const EXPORT_THEMES = {
   dark: {
     id: 'dark',
     label: '暗夜画廊',
-    bg: '#121926',
-    rowBg: '#192336',
-    rowAltBg: '#1e2a40',
-    rowBorder: '#2a3952',
-    title: '#f8fafc',
-    muted: '#94a3b8',
-    watermark: '#64748b',
+    bg: '#0c0d10',
+    bgColor: '#0c0d10',
+    swatch: '#111216',
+    swatchBorder: '#3f414a',
+    rowBg: '#16171b',
+    rowAltBg: '#1c1d22',
+    rowBorder: '#2c2e36',
+    title: '#f5f5f4',
+    muted: '#a1a1aa',
+    watermark: '#71717a',
   },
   twilight: {
     id: 'twilight',
-    label: '星夜画报',
-    bg: 'linear-gradient(155deg, #131c31 0%, #1a2440 52%, #111827 100%)',
-    bgColor: '#141d33',
-    rowBg: 'rgba(30, 41, 66, 0.88)',
-    rowAltBg: 'rgba(38, 52, 82, 0.88)',
-    rowBorder: '#33476d',
-    title: '#f1f5f9',
-    muted: '#a5b4fc',
-    watermark: '#818cf8',
+    label: '星空画报',
+    starfield: true,
+    bg: 'radial-gradient(circle at 14% 8%, rgba(56, 189, 248, 0.24) 0%, transparent 42%), radial-gradient(circle at 88% 16%, rgba(192, 132, 252, 0.28) 0%, transparent 44%), radial-gradient(circle at 74% 88%, rgba(244, 114, 182, 0.16) 0%, transparent 46%), linear-gradient(155deg, #070b24 0%, #171242 48%, #0e1b40 100%)',
+    bgColor: '#0b1030',
+    swatch: 'linear-gradient(135deg, #38bdf8 0%, #7c3aed 52%, #f472b6 100%)',
+    swatchBorder: '#a78bfa',
+    rowBg: 'rgba(20, 18, 56, 0.72)',
+    rowAltBg: 'rgba(30, 24, 74, 0.72)',
+    rowBorder: 'rgba(167, 139, 250, 0.42)',
+    title: '#fefce8',
+    accent: '#fde68a',
+    muted: '#c4b5fd',
+    watermark: '#93c5fd',
   },
 }
 
@@ -338,6 +349,156 @@ const textIncludeLinks = ref(false)
 const exportThemeList = Object.values(EXPORT_THEMES)
 let renderSeq = 0
 let queuedRender = false
+let starSvgCounter = 0
+
+function createPrng(seed) {
+  let state = (seed >>> 0) || 1
+  return () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+function appendStarfieldLayer(rootEl) {
+  const svgNs = 'http://www.w3.org/2000/svg'
+  const width = Math.max(rootEl.scrollWidth, rootEl.offsetWidth, 540)
+  const height = Math.max(rootEl.scrollHeight, rootEl.offsetHeight, 360)
+
+  rootEl.style.position = 'relative'
+  rootEl.style.overflow = 'hidden'
+  Array.from(rootEl.children).forEach(child => {
+    if (child.style?.display === 'none') return
+    if (!child.style.position) child.style.position = 'relative'
+    child.style.zIndex = '1'
+  })
+
+  const svg = document.createElementNS(svgNs, 'svg')
+  svg.setAttribute('width', String(width))
+  svg.setAttribute('height', String(height))
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
+  svg.setAttribute('aria-hidden', 'true')
+  Object.assign(svg.style, {
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    width: '100%',
+    height: '100%',
+    pointerEvents: 'none',
+    zIndex: '0',
+  })
+
+  const uid = ++starSvgCounter
+  const defs = document.createElementNS(svgNs, 'defs')
+  const streaks = [
+    { x1: width * 0.86, y1: 18, x2: width * 0.72, y2: 72 },
+    { x1: width * 0.24, y1: height - 92, x2: width * 0.11, y2: height - 38 },
+  ]
+  streaks.forEach((line, idx) => {
+    const grad = document.createElementNS(svgNs, 'linearGradient')
+    grad.setAttribute('id', `star-shoot-${uid}-${idx}`)
+    grad.setAttribute('gradientUnits', 'userSpaceOnUse')
+    grad.setAttribute('x1', String(line.x1))
+    grad.setAttribute('y1', String(line.y1))
+    grad.setAttribute('x2', String(line.x2))
+    grad.setAttribute('y2', String(line.y2))
+    const stopStart = document.createElementNS(svgNs, 'stop')
+    stopStart.setAttribute('offset', '0%')
+    stopStart.setAttribute('stop-color', '#e0f2fe')
+    stopStart.setAttribute('stop-opacity', '0')
+    const stopEnd = document.createElementNS(svgNs, 'stop')
+    stopEnd.setAttribute('offset', '100%')
+    stopEnd.setAttribute('stop-color', '#ffffff')
+    stopEnd.setAttribute('stop-opacity', '0.9')
+    grad.append(stopStart, stopEnd)
+    defs.appendChild(grad)
+  })
+  svg.appendChild(defs)
+
+  const rand = createPrng(Math.round(width * 31 + height * 17))
+  const starColors = ['#ffffff', '#e0f2fe', '#ddd6fe', '#fef08a']
+  const dotCount = Math.min(130, Math.max(76, Math.round((width * height) / 7200)))
+
+  for (let i = 0; i < dotCount; i++) {
+    const cx = rand() * width
+    const cy = rand() * height
+    const r = (0.6 + rand() * 1.15).toFixed(2)
+    const opacity = (0.32 + rand() * 0.62).toFixed(2)
+    const dot = document.createElementNS(svgNs, 'circle')
+    dot.setAttribute('cx', cx.toFixed(1))
+    dot.setAttribute('cy', cy.toFixed(1))
+    dot.setAttribute('r', r)
+    dot.setAttribute('fill', starColors[i % starColors.length])
+    dot.setAttribute('fill-opacity', opacity)
+    svg.appendChild(dot)
+  }
+
+  const sparkleAnchors = [
+    [width * 0.08, 28, 7.5],
+    [width * 0.91, 34, 9],
+    [width * 0.62, 22, 5.5],
+    [width * 0.94, height * 0.36, 7],
+    [width * 0.05, height * 0.52, 6.5],
+    [width * 0.89, height * 0.72, 8],
+    [width * 0.14, height - 34, 7],
+  ]
+  for (let i = 0; i < 5; i++) {
+    sparkleAnchors.push([
+      width * (0.04 + rand() * 0.92),
+      height * (0.06 + rand() * 0.88),
+      4.5 + rand() * 4,
+    ])
+  }
+
+  sparkleAnchors.forEach(([cx, cy, size], idx) => {
+    const color = idx % 3 === 0 ? '#fde68a' : idx % 2 === 0 ? '#bae6fd' : '#ffffff'
+    const halo = document.createElementNS(svgNs, 'circle')
+    halo.setAttribute('cx', cx.toFixed(1))
+    halo.setAttribute('cy', cy.toFixed(1))
+    halo.setAttribute('r', (size * 1.35).toFixed(1))
+    halo.setAttribute('fill', color)
+    halo.setAttribute('fill-opacity', '0.16')
+    svg.appendChild(halo)
+
+    const inner = size * 0.24
+    const path = document.createElementNS(svgNs, 'path')
+    path.setAttribute(
+      'd',
+      `M ${cx.toFixed(1)} ${(cy - size).toFixed(1)} ` +
+      `L ${(cx + inner).toFixed(1)} ${(cy - inner).toFixed(1)} ` +
+      `L ${(cx + size).toFixed(1)} ${cy.toFixed(1)} ` +
+      `L ${(cx + inner).toFixed(1)} ${(cy + inner).toFixed(1)} ` +
+      `L ${cx.toFixed(1)} ${(cy + size).toFixed(1)} ` +
+      `L ${(cx - inner).toFixed(1)} ${(cy + inner).toFixed(1)} ` +
+      `L ${(cx - size).toFixed(1)} ${cy.toFixed(1)} ` +
+      `L ${(cx - inner).toFixed(1)} ${(cy - inner).toFixed(1)} Z`,
+    )
+    path.setAttribute('fill', color)
+    path.setAttribute('fill-opacity', '0.9')
+    svg.appendChild(path)
+  })
+
+  streaks.forEach((line, idx) => {
+    const streak = document.createElementNS(svgNs, 'line')
+    streak.setAttribute('x1', String(line.x1))
+    streak.setAttribute('y1', String(line.y1))
+    streak.setAttribute('x2', String(line.x2))
+    streak.setAttribute('y2', String(line.y2))
+    streak.setAttribute('stroke', `url(#star-shoot-${uid}-${idx})`)
+    streak.setAttribute('stroke-width', '1.6')
+    streak.setAttribute('stroke-linecap', 'round')
+    svg.appendChild(streak)
+
+    const tip = document.createElementNS(svgNs, 'circle')
+    tip.setAttribute('cx', String(line.x2))
+    tip.setAttribute('cy', String(line.y2))
+    tip.setAttribute('r', '2.1')
+    tip.setAttribute('fill', '#ffffff')
+    tip.setAttribute('fill-opacity', '0.95')
+    svg.appendChild(tip)
+  })
+
+  rootEl.prepend(svg)
+}
 
 const hasExportNotes = computed(() => {
   if (store.summaryNote?.trim()) return true
@@ -522,7 +683,7 @@ async function renderReportImage(
     const eyebrow = document.createElement('div')
     eyebrow.textContent = 'ANIME YEAR IN REVIEW'
     Object.assign(eyebrow.style, {
-      color: theme.watermark,
+      color: theme.accent || theme.watermark,
       fontSize: '10px',
       fontWeight: '800',
       letterSpacing: '0.14em',
@@ -536,6 +697,7 @@ async function renderReportImage(
       fontSize: '26px',
       fontWeight: '900',
       lineHeight: '1.25',
+      ...(theme.starfield ? { textShadow: '0 0 18px rgba(196, 181, 253, 0.45)' } : {}),
     })
     masthead.append(eyebrow, titleEl)
 
@@ -808,7 +970,7 @@ async function renderReportImage(
         Object.assign(roastLabel.style, {
           fontSize: '11px',
           fontWeight: '800',
-          color: theme.muted,
+          color: theme.accent || theme.muted,
           marginBottom: '4px',
         })
         const quote = document.createElement('p')
@@ -946,6 +1108,10 @@ async function renderReportImage(
       Object.assign(document.createElement('span'), { textContent: dateStr }),
     )
     card.appendChild(footer)
+
+    if (theme.starfield) {
+      appendStarfieldLayer(card)
+    }
 
     await convertImagesToBase64(card)
 
@@ -1132,6 +1298,7 @@ async function renderImage(
         fontWeight: '800',
         lineHeight: '1.28',
         letterSpacing: '-0.01em',
+        ...(theme.starfield ? { textShadow: '0 0 18px rgba(196, 181, 253, 0.45)' } : {}),
       })
       titleWrap.appendChild(heading)
       if (exportShowStats.value && rankedTotal > 0) {
@@ -1200,7 +1367,7 @@ async function renderImage(
           Object.assign(roastLabel.style, {
             fontSize: '11px',
             fontWeight: '800',
-            color: theme.muted,
+            color: theme.accent || theme.muted,
             marginBottom: '4px',
           })
           const p = document.createElement('p')
@@ -1273,6 +1440,10 @@ async function renderImage(
     rightMark.textContent = dateStr
     footer.append(leftMark, rightMark)
     clone.appendChild(footer)
+
+    if (theme.starfield) {
+      appendStarfieldLayer(clone)
+    }
 
     await convertImagesToBase64(clone)
 
@@ -1584,8 +1755,13 @@ onBeforeUnmount(() => {
 }
 
 .export-preview-frame.is-dark-preview {
-  background: #0b111c;
-  border-color: #1e293b;
+  background: #07080a;
+  border-color: #27272a;
+}
+
+.export-preview-frame.is-twilight-preview {
+  background: linear-gradient(155deg, #070b24 0%, #171242 100%);
+  border-color: #4c3f8a;
 }
 
 .export-preview-frame img {

@@ -82,35 +82,143 @@ export const GRID_THEMES = {
     dark: {
         id: 'dark',
         label: '暗夜画廊',
-        bg: '#121926',
-        emptyBg: '#192336',
-        emptyPlus: '#3b4d68',
-        labelBg: '#1c273b',
-        border: '#394b66',
-        innerBorder: '#28364d',
-        title: '#f8fafc',
-        labelText: '#e2e8f0',
-        textCell: '#f1f5f9',
-        watermark: '#64748b',
-        accent: '#38bdf8',
+        bg: '#0c0d10',
+        swatch: '#111216',
+        swatchBorder: '#3f414a',
+        emptyBg: '#16171b',
+        emptyPlus: '#3f414a',
+        labelBg: '#1b1c22',
+        border: '#444650',
+        innerBorder: '#282a32',
+        title: '#f5f5f4',
+        labelText: '#e4e4e7',
+        textCell: '#f4f4f5',
+        watermark: '#71717a',
+        accent: '#e4e4e7',
     },
     twilight: {
         id: 'twilight',
-        label: '星夜画报',
-        bg: '#151e34',
-        bgGradient: ['#131c31', '#1b2645', '#101829'],
-        emptyBg: '#1d2945',
-        emptyPlus: '#4b618c',
-        labelBg: '#202d4c',
-        border: '#3e5480',
-        innerBorder: '#2d3f63',
-        title: '#f1f5f9',
-        labelText: '#e2e8f0',
-        textCell: '#f8fafc',
-        watermark: '#818cf8',
-        accent: '#60a5fa',
+        label: '星空画报',
+        starfield: true,
+        bg: '#0b1030',
+        bgGradient: ['#070b24', '#181345', '#0e1b40'],
+        swatch: 'linear-gradient(135deg, #38bdf8 0%, #7c3aed 52%, #f472b6 100%)',
+        swatchBorder: '#a78bfa',
+        emptyBg: 'rgba(18, 16, 52, 0.72)',
+        emptyPlus: '#7c6bc4',
+        labelBg: 'rgba(28, 22, 68, 0.86)',
+        border: '#8b7ce8',
+        innerBorder: 'rgba(167, 139, 250, 0.36)',
+        title: '#fefce8',
+        labelText: '#ede9fe',
+        textCell: '#fefce8',
+        watermark: '#a5b4fc',
+        accent: '#fde047',
     },
 };
+
+function createStarPrng(seed) {
+    let state = (seed >>> 0) || 1;
+    return () => {
+        state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+        return state / 4294967296;
+    };
+}
+
+function drawFourPointSparkle(ctx, cx, cy, size, color) {
+    const inner = size * 0.24;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 1.45, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.16;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - size);
+    ctx.lineTo(cx + inner, cy - inner);
+    ctx.lineTo(cx + size, cy);
+    ctx.lineTo(cx + inner, cy + inner);
+    ctx.lineTo(cx, cy + size);
+    ctx.lineTo(cx - inner, cy + inner);
+    ctx.lineTo(cx - size, cy);
+    ctx.lineTo(cx - inner, cy - inner);
+    ctx.closePath();
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+}
+
+function drawStarfieldBackground(ctx, width, height) {
+    ctx.save();
+
+    const glows = [
+        { x: width * 0.14, y: height * 0.09, r: width * 0.44, inner: 'rgba(56, 189, 248, 0.24)' },
+        { x: width * 0.88, y: height * 0.16, r: width * 0.46, inner: 'rgba(192, 132, 252, 0.26)' },
+        { x: width * 0.72, y: height * 0.88, r: width * 0.48, inner: 'rgba(244, 114, 182, 0.16)' },
+    ];
+    for (const g of glows) {
+        const rg = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r);
+        rg.addColorStop(0, g.inner);
+        rg.addColorStop(1, 'rgba(7, 11, 36, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    const rand = createStarPrng(Math.round(width * 31 + height * 17));
+    const starColors = ['#ffffff', '#e0f2fe', '#ddd6fe', '#fef08a'];
+    for (let i = 0; i < 110; i++) {
+        const x = rand() * width;
+        const y = rand() * height;
+        const r = 0.5 + rand() * 1.1;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = starColors[i % starColors.length];
+        ctx.globalAlpha = 0.35 + rand() * 0.6;
+        ctx.fill();
+    }
+
+    const sparkles = [
+        [width * 0.08, 30, 7.5],
+        [width * 0.91, 36, 9],
+        [width * 0.24, 52, 5.5],
+        [width * 0.78, 54, 6],
+        [width * 0.95, height * 0.42, 7],
+        [width * 0.04, height * 0.56, 6.5],
+        [width * 0.92, height * 0.78, 8],
+        [width * 0.16, height - 22, 6.5],
+        [width * 0.52, height - 18, 5.5],
+        [width * 0.82, height - 22, 7],
+    ];
+    sparkles.forEach(([cx, cy, size], idx) => {
+        const color = idx % 3 === 0 ? '#fde68a' : idx % 2 === 0 ? '#bae6fd' : '#ffffff';
+        drawFourPointSparkle(ctx, cx, cy, size, color);
+    });
+
+    const streaks = [
+        { x1: width * 0.87, y1: 14, x2: width * 0.75, y2: 58 },
+        { x1: width * 0.22, y1: height - 66, x2: width * 0.11, y2: height - 26 },
+    ];
+    for (const s of streaks) {
+        const lg = ctx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+        lg.addColorStop(0, 'rgba(224, 242, 254, 0)');
+        lg.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(s.x2, s.y2, 2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
 
 export default class AnimeGrid {
     constructor({
@@ -733,6 +841,10 @@ export default class AnimeGrid {
 
         ctx.scale(scale, scale);
 
+        if (theme.starfield) {
+            drawStarfieldBackground(ctx, width, height);
+        }
+
         // Watermark footer
         const copyRightText = [this.copyRight, '动画信息来自番组计划', '禁止商业、盈利用途'].join(' · ');
         ctx.textAlign = 'left';
@@ -748,7 +860,15 @@ export default class AnimeGrid {
         ctx.textBaseline = 'middle';
         ctx.font = '800 28px Inter, "Noto Sans SC", sans-serif';
         ctx.fillStyle = theme.title;
+        if (theme.starfield) {
+            ctx.shadowColor = 'rgba(196, 181, 253, 0.55)';
+            ctx.shadowBlur = 12;
+        }
         ctx.fillText(this.title, contentWidth / 2, -titleHeight / 2 - 2, contentWidth);
+        if (theme.starfield) {
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+        }
 
         // Cell backgrounds & labels
         for (let y = 0; y < row; y++) {

@@ -32,7 +32,7 @@
             :aria-pressed="activeTheme === item.id"
             @click="selectTheme(item.id)"
           >
-            <span class="theme-swatch" :style="{ backgroundColor: item.bg, borderColor: item.border }"></span>
+            <span class="theme-swatch" :style="{ background: item.swatch || item.bg, borderColor: item.swatchBorder || item.border }"></span>
             <span>{{ item.label }}</span>
           </button>
         </div>
