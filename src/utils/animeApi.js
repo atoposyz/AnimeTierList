@@ -9,7 +9,6 @@ const popularPageSize = 20
 const fastSearchPageSize = 20
 const browseYear = 2026
 export const BROWSE_YEARS = [2026, 2025, 2024, 2023]
-const movieYears = [browseYear - 1, browseYear]
 const heatSortLabel = '热度降序'
 const seasonalPlatforms = new Set(['TV', 'WEB'])
 const promotionalTags = new Set(['MV', 'PV', 'CM', '预告片', '宣传片', '样片'])
@@ -24,8 +23,15 @@ const shortFilmMinutes = 40
 
 let staticBrowsePromise = null
 
+export function movieYearRange(year = browseYear) {
+  const targetYear = Number(year) || browseYear
+  return [targetYear - 1, targetYear]
+}
+
 export function getAnimeBrowseFilters(year = browseYear) {
   const targetYear = Number(year) || browseYear
+  const targetMovieYears = movieYearRange(targetYear)
+  const movieTitle = `${targetMovieYears[0]}–${targetMovieYears[1]} 年剧场版`
   if (targetYear === browseYear) {
     return [
       { id: 'popular', label: '本年热门', title: `${targetYear} 热门动画`, sortLabel: heatSortLabel, load: () => fetchYearPopularAnime(targetYear) },
@@ -39,7 +45,7 @@ export function getAnimeBrowseFilters(year = browseYear) {
       {
         id: 'movies',
         label: '剧场版',
-        title: `${movieYears[0]}–${movieYears[movieYears.length - 1]} 年剧场版`,
+        title: movieTitle,
         sortLabel: heatSortLabel,
         load: () => fetchYearMovies(targetYear),
       },
@@ -57,7 +63,7 @@ export function getAnimeBrowseFilters(year = browseYear) {
     {
       id: 'movies',
       label: '剧场版',
-      title: `${targetYear} 年剧场版`,
+      title: movieTitle,
       sortLabel: heatSortLabel,
       load: () => fetchYearMovies(targetYear),
     },
@@ -136,8 +142,8 @@ function isChineseAnime(anime) {
   return false
 }
 
-function isSeasonalAnime(anime) {
-  if (!anime || hasTag(anime, promotionalTags) || isMovieAnimeForYear(anime, movieYears)) return false
+function isSeasonalAnime(anime, year = browseYear) {
+  if (!anime || hasTag(anime, promotionalTags) || isMovieAnimeForYear(anime, movieYearRange(year))) return false
   if (anime.platform && !seasonalPlatforms.has(anime.platform)) return false
   if (anime.eps > 1 || !hasTag(anime, shortFilmTags)) return true
   return runtimeMinutes(anime) > shortFilmMinutes
@@ -371,9 +377,10 @@ function isMovieAnimeForYear(anime, targetYears) {
   if (!anime || hasTag(anime, promotionalTags)) return false
   const year = animeReleaseYear(anime)
   if (year !== undefined) {
-    if (Array.isArray(targetYears)) {
-      if (isChineseAnime(anime) && targetYears.includes(browseYear) && targetYears.length > 1) {
-        if (year !== browseYear) return false
+    if (Array.isArray(targetYears) && targetYears.length) {
+      const primaryYear = targetYears[targetYears.length - 1]
+      if (isChineseAnime(anime) && targetYears.length > 1) {
+        if (year !== primaryYear) return false
       } else if (!targetYears.includes(year)) {
         return false
       }
@@ -404,19 +411,20 @@ async function fetchQuarterAnime(quarter, year = browseYear) {
   }
   return cachedAnimeList(`bangumi:browse:v4:${year}:q${quarter}`, oneDay, async () => {
     const raw = await rawSearchSubjects({ air_date: quarterDateRange(year, quarter) }, 60)
-    return compactResults(raw.filter(isSeasonalAnime))
+    return compactResults(raw.filter(anime => isSeasonalAnime(anime, year)))
   })
 }
 
 async function fetchYearMovies(year = browseYear) {
-  if (year === browseYear) {
+  const targetYear = Number(year) || browseYear
+  if (targetYear === browseYear) {
     const staticCategories = await loadStaticBrowseData()
     const staticItems = staticCategories?.movies
     if (Array.isArray(staticItems) && staticItems.length) {
       return staticItems
     }
   }
-  const years = year === browseYear ? movieYears : [year]
+  const years = movieYearRange(targetYear)
   return cachedAnimeList(`bangumi:browse:v5:${years.join('-')}:movies`, oneDay, async () => {
     const range = [`>=${years[0]}-01-01`, `<${years[years.length - 1] + 1}-01-01`]
     const [theatrical, webFilms] = await Promise.all([

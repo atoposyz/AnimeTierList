@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { animeCoverUrl, parseBangumiSubjectId, parseBangumiUsername } from '../animeApi.js'
+import {
+  animeCoverUrl,
+  getAnimeBrowseFilters,
+  movieYearRange,
+  parseBangumiSubjectId,
+  parseBangumiUsername,
+} from '../animeApi.js'
 import { createDefaultRanklist, mapRatingToTierIndex, store } from '../store.js'
 import { canRedo, canUndo, initTierHistory, redo, resetHistory, undo } from '../tierHistory.js'
 
@@ -22,6 +28,14 @@ describe('animeApi parsers', () => {
     expect(parseBangumiUsername('https://bgm.tv/user/123456')).toBe('123456')
     expect(parseBangumiUsername('https://bangumi.tv/user/sai/collections')).toBe('sai')
     expect(parseBangumiUsername('   ')).toBe('')
+  })
+
+  it('uses a two-year movie window for both current and past browse years', () => {
+    expect(movieYearRange(2026)).toEqual([2025, 2026])
+    expect(movieYearRange(2025)).toEqual([2024, 2025])
+    expect(movieYearRange(2024)).toEqual([2023, 2024])
+    expect(getAnimeBrowseFilters(2025).find(f => f.id === 'movies')?.title).toBe('2024–2025 年剧场版')
+    expect(getAnimeBrowseFilters(2024).find(f => f.id === 'movies')?.title).toBe('2023–2024 年剧场版')
   })
 })
 
