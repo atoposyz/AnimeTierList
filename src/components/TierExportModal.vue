@@ -92,17 +92,20 @@
             </div>
           </div>
 
-          <div
-            class="export-preview-frame"
-            :class="{
-              'is-dark-preview': exportTheme === 'dark' || exportTheme === 'twilight',
-              'is-mobile-preview': exportLayout === 'mobile',
-            }"
-          >
-            <img v-if="exportedImageUrl" :src="exportedImageUrl" alt="导出的动画分组榜单">
-            <div v-else class="export-loading-placeholder">正在生成榜单长图…</div>
-            <div v-if="exportingImage && exportedImageUrl" class="export-rendering-overlay" role="status">
-              <span>正在重新渲染…</span>
+          <div class="export-preview-stage">
+            <div
+              class="export-preview-frame"
+              :class="{
+                'is-dark-preview': displayedImageMeta.theme === 'dark' || displayedImageMeta.theme === 'twilight',
+                'is-mobile-preview': displayedImageMeta.layout === 'mobile',
+              }"
+            >
+              <img v-if="exportedImageUrl" :src="exportedImageUrl" alt="导出的动画分组榜单">
+              <div v-else class="export-loading-placeholder">正在生成榜单长图…</div>
+            </div>
+            <div v-if="exportingImage && exportedImageUrl" class="export-rendering-pill" role="status">
+              <span class="mini-spinner" aria-hidden="true"></span>
+              <span>正在生成新样式…</span>
             </div>
           </div>
 
@@ -150,14 +153,17 @@
             </div>
           </div>
 
-          <div
-            class="export-preview-frame is-mobile-preview"
-            :class="{ 'is-dark-preview': exportTheme === 'dark' || exportTheme === 'twilight' }"
-          >
-            <img v-if="exportedReportUrl" :src="exportedReportUrl" alt="年度动画总结报告">
-            <div v-else class="export-loading-placeholder">正在生成年度报告长图…</div>
-            <div v-if="exportingImage && exportedReportUrl" class="export-rendering-overlay" role="status">
-              <span>正在重新渲染…</span>
+          <div class="export-preview-stage">
+            <div
+              class="export-preview-frame is-mobile-preview"
+              :class="{ 'is-dark-preview': displayedReportMeta.theme === 'dark' || displayedReportMeta.theme === 'twilight' }"
+            >
+              <img v-if="exportedReportUrl" :src="exportedReportUrl" alt="年度动画总结报告">
+              <div v-else class="export-loading-placeholder">正在生成年度报告长图…</div>
+            </div>
+            <div v-if="exportingImage && exportedReportUrl" class="export-rendering-pill" role="status">
+              <span class="mini-spinner" aria-hidden="true"></span>
+              <span>正在生成新样式…</span>
             </div>
           </div>
 
@@ -228,6 +234,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import { animeCoverSubjectId, animeCoverUrl, upgradeAnimeCover } from '@/utils/animeApi.js'
+import {
+  computeExportFingerprint,
+  getCachedExport,
+  getCachedPosterDataUrl,
+  setCachedExport,
+  setCachedPosterDataUrl,
+} from '@/utils/exportCache.js'
 import { store } from '@/utils/store.js'
 import { computeTierSummary } from '@/utils/tierAnalytics.js'
 import { formatTierAsMarkdown, formatTierAsText } from '@/utils/tierTextExport.js'
@@ -301,6 +314,8 @@ const reportShowNotes = ref(true)
 const exportingImage = ref(false)
 const exportedImageUrl = ref('')
 const exportedReportUrl = ref('')
+const displayedImageMeta = ref({ theme: 'light', layout: 'standard' })
+const displayedReportMeta = ref({ theme: 'light', layout: 'mobile' })
 
 const textFormat = ref('plain')
 const textHideEmpty = ref(true)
@@ -308,7 +323,6 @@ const textIncludeNotes = ref(true)
 const textIncludeLinks = ref(false)
 
 const exportThemeList = Object.values(EXPORT_THEMES)
-const imageDataCache = new Map()
 let renderSeq = 0
 let queuedRender = false
 
@@ -326,12 +340,27 @@ const formattedText = computed(() => {
   return textFormat.value === 'markdown' ? formatTierAsMarkdown(store, opts) : formatTierAsText(store, opts)
 })
 
+function currentVariantKey(tab = activeTab.value) {
+  if (tab === 'report') {
+    return `report:${exportTheme.value}:w${reportShowWall.value ? 1 : 0}:n${reportShowNotes.value ? 1 : 0}`
+  }
+  return `image:${exportTheme.value}:${exportLayout.value}:e${exportHideEmpty.value ? 1 : 0}:s${exportShowStats.value ? 1 : 0}:t${exportShowTitles.value ? 1 : 0}:n${exportShowNotes.value ? 1 : 0}`
+}
+
+function applyCachedPreview(tab, dataUrl, theme = exportTheme.value, layout = exportLayout.value) {
+  if (tab === 'report') {
+    exportedReportUrl.value = dataUrl
+    displayedReportMeta.value = { theme, layout: 'mobile' }
+  } else {
+    exportedImageUrl.value = dataUrl
+    displayedImageMeta.value = { theme, layout }
+  }
+}
+
 function switchTab(tab) {
   if (activeTab.value === tab) return
   activeTab.value = tab
-  if (tab === 'image' && !exportedImageUrl.value) {
-    scheduleRender()
-  } else if (tab === 'report' && !exportedReportUrl.value) {
+  if (tab === 'image' || tab === 'report') {
     scheduleRender()
   }
 }
@@ -349,15 +378,25 @@ function selectLayout(mode) {
 }
 
 function scheduleRender() {
-  if (activeTab.value === 'text') return
+  const tab = activeTab.value
+  if (tab === 'text') return
+  const fingerprint = computeExportFingerprint(store, props.showWriter)
+  const variantKey = currentVariantKey(tab)
+  const cached = getCachedExport(fingerprint, variantKey)
+  if (cached) {
+    renderSeq++
+    queuedRender = false
+    applyCachedPreview(tab, cached, exportTheme.value, exportLayout.value)
+    return
+  }
   if (exportingImage.value) {
     queuedRender = true
     return
   }
-  if (activeTab.value === 'report') {
-    renderReportImage()
+  if (tab === 'report') {
+    renderReportImage(fingerprint, variantKey)
   } else {
-    renderImage()
+    renderImage(fingerprint, variantKey)
   }
 }
 
@@ -381,7 +420,7 @@ async function convertImagesToBase64(rootEl) {
   const tasks = Array.from(images).map(async img => {
     const src = img.src
     if (!src || src.startsWith('data:')) return
-    const cached = imageDataCache.get(src)
+    const cached = getCachedPosterDataUrl(src)
     if (cached) {
       img.removeAttribute('srcset')
       img.src = cached
@@ -391,7 +430,7 @@ async function convertImagesToBase64(rootEl) {
     img.setAttribute('loading', 'eager')
     try {
       const base64Url = await fetchAsDataUrl(src)
-      imageDataCache.set(src, base64Url)
+      setCachedPosterDataUrl(src, base64Url)
       img.src = base64Url
     } catch {
       const id = animeCoverSubjectId(src)
@@ -399,7 +438,7 @@ async function convertImagesToBase64(rootEl) {
       if (fallbackUrl && fallbackUrl !== src) {
         try {
           const fallbackBase64 = await fetchAsDataUrl(fallbackUrl)
-          imageDataCache.set(src, fallbackBase64)
+          setCachedPosterDataUrl(src, fallbackBase64)
           img.src = fallbackBase64
         } catch (err) {
           console.warn('图片转为 Base64 失败，将尝试使用原链接:', src, err)
@@ -410,10 +449,14 @@ async function convertImagesToBase64(rootEl) {
   await Promise.all(tasks)
 }
 
-async function renderReportImage() {
+async function renderReportImage(
+  fingerprint = computeExportFingerprint(store, props.showWriter),
+  variantKey = currentVariantKey('report'),
+) {
   const seq = ++renderSeq
   const isInitialOpen = !exportedReportUrl.value
-  const theme = EXPORT_THEMES[exportTheme.value] || EXPORT_THEMES.light
+  const themeId = exportTheme.value
+  const theme = EXPORT_THEMES[themeId] || EXPORT_THEMES.light
   const summary = computeTierSummary(store)
   exportingImage.value = true
   queuedRender = false
@@ -888,8 +931,9 @@ async function renderReportImage() {
       cacheBust: true,
     })
 
+    setCachedExport(fingerprint, variantKey, dataUrl)
     if (seq === renderSeq) {
-      exportedReportUrl.value = dataUrl
+      applyCachedPreview('report', dataUrl, themeId, 'mobile')
       if (isInitialOpen) {
         showToast('年度报告已生成，可复制或下载保存', 'success')
       }
@@ -907,13 +951,18 @@ async function renderReportImage() {
   }
 }
 
-async function renderImage() {
+async function renderImage(
+  fingerprint = computeExportFingerprint(store, props.showWriter),
+  variantKey = currentVariantKey('image'),
+) {
   const element = props.targetElement
   if (!element) return
   const seq = ++renderSeq
   const isInitialOpen = !exportedImageUrl.value
-  const theme = EXPORT_THEMES[exportTheme.value] || EXPORT_THEMES.light
-  const isMobileLayout = exportLayout.value === 'mobile'
+  const themeId = exportTheme.value
+  const layoutMode = exportLayout.value
+  const theme = EXPORT_THEMES[themeId] || EXPORT_THEMES.light
+  const isMobileLayout = layoutMode === 'mobile'
   const renderWidth = isMobileLayout ? 540 : Math.max(880, element.offsetWidth || 960)
   exportingImage.value = true
   queuedRender = false
@@ -1209,8 +1258,9 @@ async function renderImage() {
       cacheBust: true,
     })
 
+    setCachedExport(fingerprint, variantKey, dataUrl)
     if (seq === renderSeq) {
-      exportedImageUrl.value = dataUrl
+      applyCachedPreview('image', dataUrl, themeId, layoutMode)
       if (isInitialOpen) {
         showToast('图片已生成，可预览、下载或复制', 'success')
       }
@@ -1493,6 +1543,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.export-preview-stage {
+  position: relative;
+}
+
 .export-preview-frame {
   position: relative;
   padding: 10px;
@@ -1530,16 +1584,39 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.export-rendering-overlay {
+.export-rendering-pill {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(15, 23, 42, 0.36);
-  backdrop-filter: blur(2px);
+  top: 12px;
+  right: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(8px);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+  pointer-events: none;
+}
+
+.mini-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: export-spin 0.75s linear infinite;
+}
+
+@keyframes export-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .text-export-area {
