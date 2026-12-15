@@ -11,18 +11,50 @@
 
           <form class="search-form" role="search" @submit.prevent="search()">
             <div class="search-field">
-              <input ref="searchInput" v-model="query" type="search" aria-label="动画名称"
-                placeholder="输入动画名称" enterkeyhint="search" autocomplete="off">
+              <input ref="searchInput" v-model="query" type="search" aria-label="动画名称或 Bangumi 链接"
+                placeholder="输入片名，或粘贴 Bangumi 链接 / ID" enterkeyhint="search" autocomplete="off">
               <button v-if="query" class="clear-button" type="button" aria-label="清空关键词"
                 @click="clearSearch">×</button>
             </div>
             <button class="submit-button" type="submit" :disabled="!keyword || searchingCurrentKeyword">搜索</button>
           </form>
-          <div class="browse-filters" role="group" aria-label="浏览动画">
-            <button v-for="filter in animeBrowseFilters" :key="filter.id" class="view-button" type="button"
-              :aria-pressed="browseFilter?.id === filter.id"
-              @click="browseFilter?.id === filter.id ? showSuggestions() : showBrowse(filter)">{{ filter.label }}</button>
+          <div class="browse-row">
+            <select
+              v-model.number="browseYear"
+              class="year-picker"
+              aria-label="选择浏览年份"
+              @change="onYearChange"
+            >
+              <option v-for="y in BROWSE_YEARS" :key="y" :value="y">{{ y }}年</option>
+            </select>
+            <div class="browse-filters" role="group" aria-label="浏览动画">
+              <button v-for="filter in currentBrowseFilters" :key="filter.id" class="view-button" type="button"
+                :aria-pressed="browseFilter?.id === filter.id"
+                @click="browseFilter?.id === filter.id ? showSuggestions() : showBrowse(filter)">{{ filter.label }}</button>
+            </div>
+            <button
+              type="button"
+              class="view-button custom-url-toggle"
+              :aria-pressed="showCustomUrlForm"
+              @click="showCustomUrlForm = !showCustomUrlForm"
+            >+ 图片链接</button>
           </div>
+          <form v-if="showCustomUrlForm" class="custom-url-panel" @submit.prevent="addCustomImageUrl">
+            <input
+              v-model="customImageUrl"
+              type="url"
+              aria-label="自定义海报图片直链"
+              placeholder="粘贴图片直链（https://...）"
+              required
+            >
+            <input
+              v-model="customImageTitle"
+              type="text"
+              aria-label="动画名称"
+              placeholder="片名（可选）"
+            >
+            <button type="submit" class="submit-button custom-url-submit" :disabled="!isValidCustomUrl">加入</button>
+          </form>
         </header>
 
         <div ref="resultsPane" class="search-content">
@@ -40,6 +72,7 @@
           </div>
           <div v-else class="result-grid" :class="{ 'popular-grid': !browseFilter && !submittedQuery }">
             <button v-for="(anime, idx) in visibleResults" :key="anime.id" class="poster-card" type="button"
+              :class="{ 'is-existing': existingIds.has(anime.id) }"
               :aria-label="anime.title + (anime.year ? '（' + anime.year + '）' : '')"
               :aria-pressed="selected.has(anime.id)" :title="anime.title" @click="toggleSelection(anime)">
               <span class="poster-art">
@@ -51,7 +84,8 @@
                   decoding="async"
                   @error="recordPosterError(anime.id)">
                 <span v-else class="poster-placeholder">暂无海报</span>
-                <span class="poster-add" aria-hidden="true">{{ selected.has(anime.id) ? '✓' : '+' }}</span>
+                <span v-if="existingIds.has(anime.id)" class="poster-existing-badge">已在榜单</span>
+                <span v-else class="poster-add" aria-hidden="true">{{ selected.has(anime.id) ? '✓' : '+' }}</span>
               </span>
               <span class="poster-caption">
                 <span class="poster-title">{{ anime.title }}</span>
@@ -66,7 +100,10 @@
           </div>
         </div>
         <footer class="selection-bar">
-          <span role="status">已选 {{ selected.size }} 部</span>
+          <div class="selection-status">
+            <span role="status">已选 {{ selected.size }} 部</span>
+            <button v-if="selected.size" type="button" class="clear-selected-btn" @click="selected.clear()">清空已选</button>
+          </div>
           <div class="selection-actions">
             <button class="view-button" type="button" @click="dismiss">取消</button>
             <button class="submit-button" type="button" :disabled="!selected.size" @click="confirmSelection">
@@ -82,10 +119,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { store } from '@/utils/store.js'
+import { showToast } from '@/utils/toast.js'
 import {
-  animeBrowseFilters,
+  BROWSE_YEARS,
   animeCoverUrl,
   animePreviewUrl,
+  fetchAnimeSubject,
+  getAnimeBrowseFilters,
+  parseBangumiSubjectId,
   prefetchBrowseData,
   searchBangumiAnime,
 } from '@/utils/animeApi.js'
@@ -109,15 +150,33 @@ const searchInput = ref(null)
 const resultsPane = ref(null)
 const query = ref('')
 const submittedQuery = ref('')
+const browseYear = ref(BROWSE_YEARS[0])
 const browseFilter = ref(null)
+const showCustomUrlForm = ref(false)
+const customImageUrl = ref('')
+const customImageTitle = ref('')
+const isValidCustomUrl = computed(() => /^https?:\/\/\S+/i.test(customImageUrl.value.trim()))
+
+function addCustomImageUrl() {
+  const url = customImageUrl.value.trim()
+  if (!/^https?:\/\/\S+/i.test(url)) return
+  const title = customImageTitle.value.trim() || '自定义海报'
+  store.AddNewAnime(url, title)
+  customImageUrl.value = ''
+  customImageTitle.value = ''
+  showToast('已通过图片链接添加到待排序区', 'success')
+}
 const PAGE_BATCH = 24
 const results = ref(suggestions)
 const visibleLimit = ref(PAGE_BATCH)
 const status = ref('ready')
+const errorHint = ref('')
 const posterErrors = reactive(new Map())
 const selected = reactive(new Map())
 let activeRequest
 
+const currentBrowseFilters = computed(() => getAnimeBrowseFilters(browseYear.value))
+const existingIds = computed(() => store.getAllSubjectIds())
 const visibleResults = computed(() => results.value.slice(0, visibleLimit.value))
 const remainingCount = computed(() => Math.max(0, results.value.length - visibleLimit.value))
 
@@ -129,14 +188,17 @@ const keyword = computed(() => query.value.trim())
 const searchingCurrentKeyword = computed(() => status.value === 'loading' && submittedQuery.value === keyword.value)
 const listTitle = computed(() => {
   if (browseFilter.value) return browseFilter.value.title
-  if (submittedQuery.value) return `「${submittedQuery.value}」的搜索结果`
+  if (submittedQuery.value) {
+    const id = parseBangumiSubjectId(submittedQuery.value)
+    return id ? `Bangumi 条目 #${id}` : `「${submittedQuery.value}」的搜索结果`
+  }
   return '2026 热门推荐'
 })
 const stateMessage = computed(() => {
   if (status.value === 'loading') return browseFilter.value ? `正在加载${browseFilter.value.title}…` : '正在搜索动画…'
-  if (status.value === 'error') return '暂时无法连接番组计划。'
+  if (status.value === 'error') return errorHint.value || '暂时无法连接番组计划。'
   if (browseFilter.value) return '这个分类暂时没有动画。'
-  return '没有找到动画，试试其他片名。'
+  return '没有找到动画，试试其他片名或 Bangumi ID。'
 })
 
 function formatResult(anime) {
@@ -169,13 +231,22 @@ async function loadResults(load) {
   cancelRequest()
   const request = {}
   activeRequest = request
+  errorHint.value = ''
   status.value = 'loading'
   if (resultsPane.value) resultsPane.value.scrollTop = 0
   try {
     const items = await load()
     if (activeRequest === request) showResults(items)
-  } catch {
-    if (activeRequest === request) status.value = 'error'
+  } catch (err) {
+    if (activeRequest === request) {
+      errorHint.value =
+        err?.message === 'NOT_ANIME'
+          ? '该 Bangumi 条目不是动画类型，请确认条目 ID。'
+          : err?.message?.includes('404')
+            ? '未找到对应的 Bangumi 动画条目。'
+            : ''
+      status.value = 'error'
+    }
   } finally {
     if (activeRequest === request) activeRequest = undefined
   }
@@ -185,6 +256,10 @@ function search(term = keyword.value) {
   if (!term || (status.value === 'loading' && submittedQuery.value === term)) return
   browseFilter.value = null
   submittedQuery.value = term
+  const subjectId = parseBangumiSubjectId(term)
+  if (subjectId) {
+    return loadResults(async () => (await fetchAnimeSubject(subjectId)).map(formatResult))
+  }
   return loadResults(async () => (await searchBangumiAnime(term)).map(formatResult))
 }
 
@@ -192,6 +267,12 @@ function showBrowse(filter) {
   submittedQuery.value = ''
   browseFilter.value = filter
   return loadResults(async () => (await filter.load()).map(formatResult))
+}
+
+function onYearChange() {
+  const activeId = browseFilter.value?.id || 'popular'
+  const matched = currentBrowseFilters.value.find(item => item.id === activeId) || currentBrowseFilters.value[0]
+  if (matched) showBrowse(matched)
 }
 
 function showSuggestions() {
@@ -218,6 +299,10 @@ function dismiss() {
 }
 
 function toggleSelection(anime) {
+  if (existingIds.value.has(anime.id)) {
+    showToast('该动画已在当前榜单中', 'info')
+    return
+  }
   if (selected.has(anime.id)) selected.delete(anime.id)
   else selected.set(anime.id, anime)
 }
@@ -383,11 +468,64 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.browse-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.year-picker {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ranking-line);
+  border-radius: 9px;
+  background: #f8fafc;
+  color: var(--ranking-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .browse-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.custom-url-toggle {
+  margin-left: auto;
+}
+
+.custom-url-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 8px;
+  padding: 9px;
+  border: 1px dashed var(--ranking-line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.custom-url-panel input {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ranking-line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ranking-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.custom-url-submit {
+  min-height: 36px;
+  padding: 0 14px;
 }
 
 .view-button {
@@ -544,6 +682,44 @@ onBeforeUnmount(() => {
   color: #fff;
   font-size: 19px;
   line-height: 1;
+}
+
+.poster-card.is-existing {
+  opacity: 0.72;
+}
+
+.poster-existing-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 86%);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.selection-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clear-selected-btn {
+  border: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eef4f7;
+  color: #19596d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clear-selected-btn:hover {
+  background: #dff0f2;
 }
 
 .poster-card[aria-pressed="true"] .poster-add {

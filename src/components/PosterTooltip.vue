@@ -7,7 +7,8 @@
       :style="positionStyle"
       role="tooltip"
     >
-      {{ posterTooltipState.text }}
+      <span v-if="posterTooltipState.text" class="tier-poster-name">{{ posterTooltipState.text }}</span>
+      <span v-if="posterTooltipState.note" class="tier-poster-note">“{{ posterTooltipState.note }}”</span>
     </span>
   </Teleport>
 </template>
@@ -32,7 +33,7 @@ function reposition() {
 }
 
 watch(
-  () => [posterTooltipState.visible, posterTooltipState.text, posterTooltipState.x, posterTooltipState.y],
+  () => [posterTooltipState.visible, posterTooltipState.text, posterTooltipState.note, posterTooltipState.x, posterTooltipState.y],
   () => {
     if (posterTooltipState.visible) nextTick(reposition)
   },
@@ -43,11 +44,13 @@ watch(
 .tier-poster-title {
   position: fixed;
   z-index: 1200;
+  display: grid;
+  gap: 3px;
   box-sizing: border-box;
   max-width: min(320px, calc(100vw - 16px));
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(17, 26, 40, 0.92);
+  background: rgba(17, 26, 40, 0.94);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -55,6 +58,12 @@ watch(
   overflow-wrap: anywhere;
   pointer-events: none;
   box-shadow: 0 6px 16px rgba(8, 14, 25, 0.28);
+}
+
+.tier-poster-note {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .tier-poster-title[hidden] {

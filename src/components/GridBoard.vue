@@ -152,9 +152,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import AnimeGrid, { GRID_THEMES } from '@/utils/animeGrid.js'
 import { storageAllowed } from '@/utils/browserStorage.js'
+import { consumeTop20Sync, pendingTop20Sync } from '@/utils/gridBridge.js'
 import { showToast } from '@/utils/toast.js'
 
 const props = defineProps({
@@ -314,6 +315,23 @@ function generateCustomGrid(collapse = true) {
   }
 }
 
+function applyPendingTop20Sync() {
+  if (props.mode !== 'top20' || !grid || !pendingTop20Sync.value) return
+  const payload = consumeTop20Sync()
+  if (!payload) return
+  grid.bangumis = [...payload.items]
+  grid.edited = true
+  if (payload.title) {
+    gridTitle.value = payload.title
+    grid.setTitle(payload.title)
+  } else {
+    grid.renderCanvas()
+  }
+  grid.saveBangumisToLocalStorage()
+  grid.notifyState()
+  showToast(`已从动画分组同步前 ${payload.count} 部作品`, 'success')
+}
+
 onMounted(() => {
   if (props.mode === 'favorites') {
     renderGrid({
@@ -334,9 +352,18 @@ onMounted(() => {
       aninum: 20,
       copyRight: '我的年度动画榜单',
     })
+    applyPendingTop20Sync()
   } else if (props.mode === 'custom') {
     generateCustomGrid(false)
   }
+})
+
+onActivated(() => {
+  applyPendingTop20Sync()
+})
+
+watch(pendingTop20Sync, () => {
+  applyPendingTop20Sync()
 })
 
 watch(storageAllowed, allowed => {

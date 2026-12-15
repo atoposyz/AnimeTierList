@@ -11,14 +11,22 @@
             class="image-list"
             :class="{ 'is-compact': store.compactMode }"
             group="anime"
+            @start="onDragStart"
+            @end="onDragEnd"
             @change="on_drag_end"
         >
             <template #item="{ element, index: itemIndex }">
                 <component
                     :is="selectable ? 'button' : 'div'"
                     class="image-item"
-                    :class="{ 'is-selectable': selectable, 'is-compact': store.compactMode }"
+                    :class="{
+                        'is-selectable': selectable,
+                        'is-compact': store.compactMode,
+                        'is-filtered-out': isFilteredOut(element),
+                    }"
                     :type="selectable ? 'button' : undefined"
+                    :data-title="element.title || ''"
+                    :data-note="element.note || ''"
                     :aria-label="selectable ? '第 ' + (itemIndex + 1) + ' 张待排序海报' : undefined"
                     :aria-pressed="selectable ? selectedPosters.has(element) : undefined"
                     @pointerenter="onPosterEnter(element, $event)"
@@ -26,7 +34,7 @@
                     @pointerleave="onPosterLeave(element)"
                     @pointerdown="onPosterLeave(element)"
                     @focus="loadPosterTitle(element)"
-                    @click="selectable && $emit('toggle-selection', element)"
+                    @click="handlePosterClick(element, itemIndex)"
                 >
                     <img
                         :src="upgradeAnimeCover(element.src)"
@@ -37,6 +45,26 @@
                         @error="restoreCover($event, element.src)"
                     >
                     <span v-if="store.showTitles && element.title" class="poster-label">{{ element.title }}</span>
+                    <span v-if="!selectable && element.note" class="poster-note-badge" title="含短评" aria-hidden="true">评</span>
+                    <div v-if="!selectable" class="poster-quick-actions">
+                        <button
+                            v-if="index > 0"
+                            type="button"
+                            class="poster-micro-btn"
+                            title="退回待排序区"
+                            aria-label="退回待排序区"
+                            @pointerdown.stop
+                            @click.stop="returnToPool(itemIndex)"
+                        >↩</button>
+                        <button
+                            type="button"
+                            class="poster-micro-btn danger"
+                            title="移除动画"
+                            aria-label="移除动画"
+                            @pointerdown.stop
+                            @click.stop="removeItem(itemIndex)"
+                        >×</button>
+                    </div>
                     <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
                 </component>
             </template>
@@ -54,6 +82,7 @@ import {
     updatePosterTooltipPosition,
     updatePosterTooltipText,
 } from '@/utils/posterTooltip.js';
+import { showToast } from '@/utils/toast.js';
 
 const posterKeys = new WeakMap();
 let nextPosterKey = 0;
@@ -66,11 +95,15 @@ export default {
         index: { type: Number, required: true },
         selectable: Boolean,
         selectedPosters: Set,
+        filterQuery: { type: String, default: '' },
     },
-    emits: ['change-event', 'toggle-selection'],
+    emits: ['change-event', 'toggle-selection', 'inspect-poster'],
     data() {
         return {
             store,
+            isDragging: false,
+            justDragged: false,
+            dragCooldownTimer: null,
         };
     },
     computed: {
@@ -93,18 +126,63 @@ export default {
         if (this.store.showTitles) this.preloadTitles();
     },
     beforeUnmount() {
+        clearTimeout(this.dragCooldownTimer);
         hidePosterTooltip();
     },
     methods: {
         upgradeAnimeCover,
+        isFilteredOut(poster) {
+            const term = (this.filterQuery || '').trim().toLowerCase();
+            if (!term) return false;
+            const title = (poster?.title || '').toLowerCase();
+            const note = (poster?.note || '').toLowerCase();
+            return !title.includes(term) && !note.includes(term);
+        },
+        onDragStart() {
+            this.isDragging = true;
+            this.justDragged = false;
+            clearTimeout(this.dragCooldownTimer);
+            hidePosterTooltip();
+        },
+        onDragEnd() {
+            this.isDragging = false;
+            this.justDragged = true;
+            clearTimeout(this.dragCooldownTimer);
+            this.dragCooldownTimer = setTimeout(() => {
+                this.justDragged = false;
+            }, 160);
+        },
+        handlePosterClick(poster, itemIndex) {
+            if (this.selectable) {
+                this.$emit('toggle-selection', poster);
+                return;
+            }
+            if (this.isDragging || this.justDragged) return;
+            hidePosterTooltip(poster);
+            this.$emit('inspect-poster', { rowIndex: this.index, posterIndex: itemIndex });
+        },
+        returnToPool(itemIndex) {
+            const ok = store.movePoster(this.index, itemIndex, 0);
+            if (ok) {
+                hidePosterTooltip();
+                showToast('已退回待排序区', 'info');
+            }
+        },
+        removeItem(itemIndex) {
+            const removed = store.removePoster(this.index, itemIndex);
+            if (removed) {
+                hidePosterTooltip();
+                showToast(`已移除「${removed.title || '动画海报'}」`, 'info');
+            }
+        },
         onPosterEnter(poster, event) {
-            if (event.pointerType === 'touch') return;
-            showPosterTooltip(poster, poster.title, event.clientX, event.clientY);
+            if (event.pointerType === 'touch' || this.isDragging) return;
+            showPosterTooltip(poster, poster.title, event.clientX, event.clientY, poster.note);
             if (!poster.title) this.loadPosterTitle(poster);
         },
         onPosterMove(poster, event) {
-            if (event.pointerType === 'touch') return;
-            updatePosterTooltipPosition(poster, poster.title, event.clientX, event.clientY);
+            if (event.pointerType === 'touch' || this.isDragging) return;
+            updatePosterTooltipPosition(poster, poster.title, event.clientX, event.clientY, poster.note);
         },
         onPosterLeave(poster) {
             hidePosterTooltip(poster);
@@ -299,6 +377,75 @@ export default {
 [aria-pressed="true"] .selection-marker {
     background: var(--ranking-accent);
     color: #fff;
+}
+
+.image-item.is-filtered-out {
+    display: none !important;
+}
+
+.poster-note-badge {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    display: inline-grid;
+    place-items: center;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fde68a;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.35;
+    pointer-events: none;
+}
+
+.poster-quick-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    gap: 3px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.image-item:hover .poster-quick-actions,
+.image-item:focus-within .poster-quick-actions {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.poster-micro-btn {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.84);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.14s ease, transform 0.14s ease;
+}
+
+.poster-micro-btn:hover {
+    background: #236f86;
+    transform: scale(1.06);
+}
+
+.poster-micro-btn.danger:hover {
+    background: #dc2626;
+}
+
+@media (pointer: coarse) {
+    .poster-quick-actions {
+        display: none;
+    }
 }
 
 @media (max-width: 680px) {

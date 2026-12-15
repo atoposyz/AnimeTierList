@@ -23,7 +23,13 @@
       <span v-if="itemCount > 0" class="tier-count" aria-hidden="true">{{ itemCount }}</span>
     </div>
 
-    <ImageListZone class="image-list" :index="index" :key="index" @change-event="emit_change_event" />
+    <ImageListZone
+      class="image-list"
+      :index="index"
+      :key="index"
+      @change-event="emit_change_event"
+      @inspect-poster="$emit('inspect-poster', $event)"
+    />
 
     <div class="row-controls">
       <button
@@ -74,7 +80,7 @@ export default {
     ImageListZone,
   },
   props: ['index'],
-  emits: ['change-event', 'opensettingbox'],
+  emits: ['change-event', 'opensettingbox', 'inspect-poster'],
   data() {
     return {
       store,

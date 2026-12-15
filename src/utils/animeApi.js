@@ -8,6 +8,7 @@ const popularLimit = 30
 const popularPageSize = 20
 const fastSearchPageSize = 20
 const browseYear = 2026
+export const BROWSE_YEARS = [2026, 2025, 2024, 2023]
 const movieYears = [browseYear - 1, browseYear]
 const heatSortLabel = '热度降序'
 const seasonalPlatforms = new Set(['TV', 'WEB'])
@@ -23,23 +24,47 @@ const shortFilmMinutes = 40
 
 let staticBrowsePromise = null
 
-export const animeBrowseFilters = [
-  { id: 'popular', label: '本年热门', title: '本年热门动画', sortLabel: heatSortLabel, load: fetchYearPopularAnime },
-  ...[1, 2, 3, 4].map(quarter => ({
-    id: `q${quarter}`,
-    label: `${browseYear}Q${quarter}`,
-    title: `${browseYear}Q${quarter} 动画`,
-    sortLabel: heatSortLabel,
-    load: () => fetchQuarterAnime(quarter),
-  })),
-  {
-    id: 'movies',
-    label: '剧场版',
-    title: `${movieYears[0]}–${movieYears[movieYears.length - 1]} 年剧场版`,
-    sortLabel: heatSortLabel,
-    load: fetchYearMovies,
-  },
-]
+export function getAnimeBrowseFilters(year = browseYear) {
+  const targetYear = Number(year) || browseYear
+  if (targetYear === browseYear) {
+    return [
+      { id: 'popular', label: '本年热门', title: `${targetYear} 热门动画`, sortLabel: heatSortLabel, load: () => fetchYearPopularAnime(targetYear) },
+      ...[1, 2, 3, 4].map(quarter => ({
+        id: `q${quarter}`,
+        label: `${targetYear}Q${quarter}`,
+        title: `${targetYear}Q${quarter} 动画`,
+        sortLabel: heatSortLabel,
+        load: () => fetchQuarterAnime(quarter, targetYear),
+      })),
+      {
+        id: 'movies',
+        label: '剧场版',
+        title: `${movieYears[0]}–${movieYears[movieYears.length - 1]} 年剧场版`,
+        sortLabel: heatSortLabel,
+        load: () => fetchYearMovies(targetYear),
+      },
+    ]
+  }
+  return [
+    { id: 'popular', label: '全年热门', title: `${targetYear} 热门动画`, sortLabel: heatSortLabel, load: () => fetchYearPopularAnime(targetYear) },
+    ...[1, 2, 3, 4].map(quarter => ({
+      id: `q${quarter}`,
+      label: `${targetYear}Q${quarter}`,
+      title: `${targetYear}Q${quarter} 动画`,
+      sortLabel: heatSortLabel,
+      load: () => fetchQuarterAnime(quarter, targetYear),
+    })),
+    {
+      id: 'movies',
+      label: '剧场版',
+      title: `${targetYear} 年剧场版`,
+      sortLabel: heatSortLabel,
+      load: () => fetchYearMovies(targetYear),
+    },
+  ]
+}
+
+export const animeBrowseFilters = getAnimeBrowseFilters(browseYear)
 
 function imageUrl(id, size) {
   return `${bangumi}/v0/subjects/${id}/image?type=${size}`
@@ -111,34 +136,8 @@ function isChineseAnime(anime) {
   return false
 }
 
-function isMovieAnime(anime) {
-  if (!anime || hasTag(anime, promotionalTags)) return false
-  const year = animeReleaseYear(anime)
-  if (year !== undefined) {
-    if (isChineseAnime(anime)) {
-      if (year !== browseYear) return false
-    } else if (!movieYears.includes(year)) {
-      return false
-    }
-  }
-  const runtime = runtimeMinutes(anime)
-  if (runtime !== undefined && runtime <= shortFilmMinutes) return false
-
-  if (anime.platform === '剧场版' || hasMetaTag(anime, movieMetaTags)) {
-    return runtime !== undefined ? runtime > shortFilmMinutes : !hasTag(anime, shortFilmTags)
-  }
-
-  // Catch feature-length WEB-released anime movies (e.g. Netflix films like 超辉夜姬！).
-  if (anime.platform === 'WEB' && (!anime.eps || anime.eps <= 1)) {
-    if (hasTag(anime, movieTags)) return true
-    if (runtime !== undefined && runtime >= 60) return true
-  }
-
-  return false
-}
-
 function isSeasonalAnime(anime) {
-  if (!anime || hasTag(anime, promotionalTags) || isMovieAnime(anime)) return false
+  if (!anime || hasTag(anime, promotionalTags) || isMovieAnimeForYear(anime, movieYears)) return false
   if (anime.platform && !seasonalPlatforms.has(anime.platform)) return false
   if (anime.eps > 1 || !hasTag(anime, shortFilmTags)) return true
   return runtimeMinutes(anime) > shortFilmMinutes
@@ -192,6 +191,47 @@ export function prefetchBrowseData() {
   loadStaticBrowseData()
 }
 
+export function parseBangumiSubjectId(input) {
+  if (typeof input !== 'string' && typeof input !== 'number') return undefined
+  const text = String(input).trim()
+  if (!text) return undefined
+  let match = /^(?:bgm:|#)?(\d{1,9})$/i.exec(text)
+  if (!match) {
+    match = /(?:bgm\.tv|bangumi\.tv|chii\.in)\/subject\/(\d{1,9})(?:[/?#]|$)/i.exec(text)
+  }
+  if (!match) return undefined
+  const id = Number(match[1])
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
+export function parseBangumiUsername(input) {
+  if (typeof input !== 'string' && typeof input !== 'number') return ''
+  const text = String(input).trim()
+  if (!text) return ''
+  const urlMatch = /(?:bgm\.tv|bangumi\.tv|chii\.in)\/user\/([^/?#\s]+)/i.exec(text)
+  if (urlMatch) {
+    try {
+      return decodeURIComponent(urlMatch[1])
+    } catch {
+      return urlMatch[1]
+    }
+  }
+  return text.replace(/^@/, '')
+}
+
+export async function fetchAnimeSubject(id) {
+  const subjectId = Number(id)
+  if (!Number.isSafeInteger(subjectId) || subjectId <= 0) {
+    throw new Error('INVALID_SUBJECT_ID')
+  }
+  const results = await cachedAnimeList(`bangumi:subject:${subjectId}`, oneDay, async () => {
+    const anime = await requestJson(`${bangumi}/v0/subjects/${subjectId}`)
+    if (anime?.type !== 2) throw new Error('NOT_ANIME')
+    return compactResults([anime])
+  })
+  return results
+}
+
 export async function fetchAnimeTitle(id) {
   const titles = await cachedAnimeList(`bangumi:subject-title:${id}`, oneDay, async () => {
     const anime = await requestJson(`${bangumi}/v0/subjects/${id}`)
@@ -199,6 +239,84 @@ export async function fetchAnimeTitle(id) {
     return anime.type === 2 && title ? [title] : []
   })
   return titles[0]
+}
+
+export async function fetchUserAnimeCollections(
+  username,
+  { types = [2], maxItems = 500, stopBeforeYear = null, signal, onProgress } = {},
+) {
+  const user = parseBangumiUsername(username)
+  if (!user) throw new Error('INVALID_USERNAME')
+  const pageSize = 50
+  const byId = new Map()
+  const priorityMap = { 2: 5, 3: 4, 4: 3, 1: 2, 5: 1 }
+
+  for (const type of types) {
+    let offset = 0
+    while (offset < maxItems) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      const params = new URLSearchParams({
+        subject_type: '2',
+        type: String(type),
+        limit: String(pageSize),
+        offset: String(offset),
+      })
+      const url = `${bangumi}/v0/users/${encodeURIComponent(user)}/collections?${params}`
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 15000)
+      const onExternalAbort = () => controller.abort()
+      if (signal) signal.addEventListener('abort', onExternalAbort, { once: true })
+      let result
+      try {
+        const response = await fetch(url, { signal: controller.signal })
+        if (response.status === 404) throw new Error('USER_NOT_FOUND')
+        if (!response.ok) throw new Error('Anime API response: ' + response.status)
+        result = await response.json()
+      } finally {
+        clearTimeout(timer)
+        if (signal) signal.removeEventListener('abort', onExternalAbort)
+      }
+
+      const list = Array.isArray(result?.data) ? result.data : []
+      const total = Number.isFinite(result?.total) ? result.total : list.length
+      if (typeof onProgress === 'function') {
+        onProgress({ type, loaded: Math.min(offset + list.length, total), total })
+      }
+      if (!list.length) break
+
+      let allOlderThanCutoff = Boolean(stopBeforeYear)
+      for (const item of list) {
+        const id = Number(item?.subject_id || item?.subject?.id)
+        if (!Number.isSafeInteger(id) || id <= 0) continue
+        const updatedAt = item.updated_at || ''
+        const updatedYear = Number(/^(\d{4})/.exec(updatedAt)?.[1])
+        if (!stopBeforeYear || !Number.isFinite(updatedYear) || updatedYear >= stopBeforeYear) {
+          allOlderThanCutoff = false
+        }
+        const subject = item.subject || {}
+        const preview = subject.images?.medium?.replace(/^http:/i, 'https:')
+        const normalized = {
+          id,
+          title: subject.name_cn?.trim() || subject.name?.trim() || '未命名动画',
+          date: subject.date || '',
+          preview: preview?.startsWith('https://') ? preview : undefined,
+          rate: Number(item.rate) || 0,
+          comment: typeof item.comment === 'string' ? item.comment.trim() : '',
+          updatedAt,
+          collectionType: Number(item.type) || type,
+        }
+        const existing = byId.get(id)
+        if (!existing || (priorityMap[normalized.collectionType] || 0) > (priorityMap[existing.collectionType] || 0)) {
+          byId.set(id, normalized)
+        }
+      }
+
+      offset += list.length
+      if (list.length < pageSize || offset >= total || allOlderThanCutoff) break
+    }
+  }
+
+  return Array.from(byId.values())
 }
 
 export function searchBangumiAnime(keyword) {
@@ -249,31 +367,63 @@ function quarterDateRange(year, quarter) {
   return [`>=${year}-${startMonth}-01`, `<${endYear}-${endMonth}-01`]
 }
 
-async function fetchQuarterAnime(quarter) {
-  const staticCategories = await loadStaticBrowseData()
-  const staticItems = staticCategories?.[`q${quarter}`]
-  if (Array.isArray(staticItems) && staticItems.length) {
-    return staticItems
+function isMovieAnimeForYear(anime, targetYears) {
+  if (!anime || hasTag(anime, promotionalTags)) return false
+  const year = animeReleaseYear(anime)
+  if (year !== undefined) {
+    if (Array.isArray(targetYears)) {
+      if (isChineseAnime(anime) && targetYears.includes(browseYear) && targetYears.length > 1) {
+        if (year !== browseYear) return false
+      } else if (!targetYears.includes(year)) {
+        return false
+      }
+    }
   }
-  return cachedAnimeList(`bangumi:browse:v4:${browseYear}:q${quarter}`, oneDay, async () => {
-    const raw = await rawSearchSubjects({ air_date: quarterDateRange(browseYear, quarter) }, 60)
+  const runtime = runtimeMinutes(anime)
+  if (runtime !== undefined && runtime <= shortFilmMinutes) return false
+
+  if (anime.platform === '剧场版' || hasMetaTag(anime, movieMetaTags)) {
+    return runtime !== undefined ? runtime > shortFilmMinutes : !hasTag(anime, shortFilmTags)
+  }
+
+  if (anime.platform === 'WEB' && (!anime.eps || anime.eps <= 1)) {
+    if (hasTag(anime, movieTags)) return true
+    if (runtime !== undefined && runtime >= 60) return true
+  }
+
+  return false
+}
+
+async function fetchQuarterAnime(quarter, year = browseYear) {
+  if (year === browseYear) {
+    const staticCategories = await loadStaticBrowseData()
+    const staticItems = staticCategories?.[`q${quarter}`]
+    if (Array.isArray(staticItems) && staticItems.length) {
+      return staticItems
+    }
+  }
+  return cachedAnimeList(`bangumi:browse:v4:${year}:q${quarter}`, oneDay, async () => {
+    const raw = await rawSearchSubjects({ air_date: quarterDateRange(year, quarter) }, 60)
     return compactResults(raw.filter(isSeasonalAnime))
   })
 }
 
-async function fetchYearMovies() {
-  const staticCategories = await loadStaticBrowseData()
-  const staticItems = staticCategories?.movies
-  if (Array.isArray(staticItems) && staticItems.length) {
-    return staticItems
+async function fetchYearMovies(year = browseYear) {
+  if (year === browseYear) {
+    const staticCategories = await loadStaticBrowseData()
+    const staticItems = staticCategories?.movies
+    if (Array.isArray(staticItems) && staticItems.length) {
+      return staticItems
+    }
   }
-  return cachedAnimeList(`bangumi:browse:v5:${movieYears[0]}-${movieYears[movieYears.length - 1]}:movies`, oneDay, async () => {
-    const range = [`>=${movieYears[0]}-01-01`, `<${movieYears[movieYears.length - 1] + 1}-01-01`]
+  const years = year === browseYear ? movieYears : [year]
+  return cachedAnimeList(`bangumi:browse:v5:${years.join('-')}:movies`, oneDay, async () => {
+    const range = [`>=${years[0]}-01-01`, `<${years[years.length - 1] + 1}-01-01`]
     const [theatrical, webFilms] = await Promise.all([
       rawSearchSubjects({ air_date: range, meta_tags: ['剧场版'] }, 40),
       rawSearchSubjects({ air_date: range, tag: ['动画电影'] }, 20).catch(() => []),
     ])
-    const combined = [...theatrical, ...webFilms].filter(isMovieAnime)
+    const combined = [...theatrical, ...webFilms].filter(anime => isMovieAnimeForYear(anime, years))
     combined.sort((a, b) => collectionCount(b) - collectionCount(a) || a.id - b.id)
     return compactResults(combined)
   })
@@ -287,18 +437,23 @@ function localDate(date) {
   ].join('-')
 }
 
-export function fetchYearPopularAnime() {
+export function fetchYearPopularAnime(year = undefined) {
   const today = new Date()
-  const year = today.getFullYear()
-  const cutoff = localDate(new Date(year, today.getMonth(), today.getDate() + 1))
+  const currentYear = today.getFullYear()
+  const targetYear = Number(year) || currentYear
+  const cutoff =
+    targetYear === currentYear
+      ? localDate(new Date(currentYear, today.getMonth(), today.getDate() + 1))
+      : `${targetYear + 1}-01-01`
+  const ttl = targetYear === currentYear ? sixHours : oneDay
 
-  return cachedAnimeList(`bangumi:popular:${cutoff}`, sixHours, async () => {
+  return cachedAnimeList(`bangumi:popular:${targetYear}:${cutoff}`, ttl, async () => {
     const body = JSON.stringify({
       keyword: '',
       sort: 'heat',
       filter: {
         type: [2],
-        air_date: [`>=${year}-01-01`, `<${cutoff}`],
+        air_date: [`>=${targetYear}-01-01`, `<${cutoff}`],
         nsfw: false,
       },
     })

@@ -1,5 +1,137 @@
 <template>
 	<main class="ranking-shell ranking-surface">
+		<section class="board-bar" aria-label="榜单与模板管理">
+			<div class="board-bar-left">
+				<div class="dropdown-wrap">
+					<button
+						type="button"
+						class="board-switcher-btn"
+						:class="{ active: activeMenu === 'boards' }"
+						:aria-expanded="activeMenu === 'boards'"
+						@click="toggleMenu('boards')"
+					>
+						<span class="board-dot" aria-hidden="true"></span>
+						<span class="board-name-ellipsis">{{ store.boardTitle || '动画分组' }}</span>
+						<span class="board-count-pill">{{ boardsList.length }} 份榜单</span>
+						<span class="chevron" aria-hidden="true">▾</span>
+					</button>
+
+					<div v-if="activeMenu === 'boards'" class="dropdown-panel boards-panel" role="dialog" aria-label="切换或新建榜单">
+						<div class="panel-head">
+							<strong>我的榜单</strong>
+							<button type="button" class="mini-text-btn" @click="duplicateCurrentBoard">+ 复制当前</button>
+						</div>
+						<div class="board-list">
+							<div
+								v-for="item in boardsList"
+								:key="item.id"
+								class="board-item"
+								:class="{ active: item.isActive }"
+							>
+								<button type="button" class="board-item-main" @click="handleSwitchBoard(item.id)">
+									<span class="board-item-title">{{ item.title }}</span>
+									<span class="board-item-meta">已分 {{ item.rankedCount }} · 待排 {{ item.waitingCount }}</span>
+								</button>
+								<button
+									v-if="boardsList.length > 1"
+									type="button"
+									class="board-item-del"
+									title="删除榜单"
+									aria-label="删除榜单"
+									@click.stop="handleDeleteBoard(item.id)"
+								>×</button>
+							</div>
+						</div>
+						<form class="new-board-form" @submit.prevent="handleCreateBoard">
+							<input
+								v-model="newBoardTitle"
+								type="text"
+								placeholder="新榜单标题（如：2026 四月番）"
+								aria-label="新榜单标题"
+							>
+							<div class="new-board-row">
+								<select v-model="newBoardPreset" aria-label="选择档位模板">
+									<option v-for="preset in tierPresets" :key="preset.id" :value="preset.id">
+										模板：{{ preset.label }}
+									</option>
+								</select>
+								<button type="submit" class="btn btn-primary btn-sm">新建榜单</button>
+							</div>
+						</form>
+					</div>
+				</div>
+
+				<div class="dropdown-wrap">
+					<button
+						type="button"
+						class="preset-trigger-btn"
+						:class="{ active: activeMenu === 'presets' }"
+						:aria-expanded="activeMenu === 'presets'"
+						@click="toggleMenu('presets')"
+					>
+						<span>档位模板</span>
+						<span class="chevron" aria-hidden="true">▾</span>
+					</button>
+					<div v-if="activeMenu === 'presets'" class="dropdown-panel presets-panel">
+						<div class="panel-head">
+							<strong>一键切换档位风格</strong>
+						</div>
+						<button
+							v-for="preset in tierPresets"
+							:key="preset.id"
+							type="button"
+							class="preset-option"
+							@click="handleApplyPreset(preset)"
+						>
+							<span class="preset-title">{{ preset.label }}</span>
+							<span class="preset-swatches">
+								<span
+									v-for="(row, rIdx) in preset.rows"
+									:key="rIdx"
+									class="preset-swatch"
+									:style="{ backgroundColor: row.color }"
+									:title="row.name"
+								></span>
+							</span>
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="board-bar-right">
+				<div class="history-group" role="group" aria-label="撤销与重做">
+					<button
+						type="button"
+						class="icon-tool-btn"
+						:disabled="!canUndo"
+						title="撤销 (Ctrl+Z)"
+						aria-label="撤销"
+						@click="handleUndo"
+					>
+						<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="9 14 4 9 9 4" />
+							<path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+						</svg>
+						<span>撤销</span>
+					</button>
+					<button
+						type="button"
+						class="icon-tool-btn"
+						:disabled="!canRedo"
+						title="重做 (Ctrl+Y)"
+						aria-label="重做"
+						@click="handleRedo"
+					>
+						<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="15 14 20 9 15 4" />
+							<path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+						</svg>
+						<span>重做</span>
+					</button>
+				</div>
+			</div>
+		</section>
+
 		<section class="toolbar" aria-label="工具栏">
 			<div class="toolbar-toggles" role="group" aria-label="显示选项">
 				<button
@@ -44,21 +176,27 @@
 					</svg>
 					<span>填表人</span>
 				</button>
+				<button
+					type="button"
+					class="pill-toggle"
+					:class="{ active: showSummaryEditor || Boolean(store.summaryNote) }"
+					:aria-pressed="showSummaryEditor || Boolean(store.summaryNote)"
+					@click="toggleSummaryEditor"
+				>
+					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+					</svg>
+					<span>总结寄语</span>
+				</button>
 			</div>
 
 			<div class="toolbar-actions">
 				<button
 					type="button"
-					class="btn btn-primary"
-					:disabled="exportingImage"
-					@click="captureimg"
+					class="btn btn-soft"
+					@click="openBangumiImport"
 				>
-					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-						<polyline points="7 10 12 15 17 10" />
-						<line x1="12" y1="15" x2="12" y2="3" />
-					</svg>
-					<span>{{ exportingImage ? '生成中…' : '导出图片' }}</span>
+					<span>Bangumi 导入</span>
 				</button>
 
 				<button
@@ -80,18 +218,33 @@
 				>
 					<span>{{ confirmingClear ? '确认清空分级？' : '清空分级' }}</span>
 				</button>
+
+				<button
+					type="button"
+					class="btn btn-primary"
+					@click="openExportPreview"
+				>
+					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+						<polyline points="7 10 12 15 17 10" />
+						<line x1="12" y1="15" x2="12" y2="3" />
+					</svg>
+					<span>导出 / 总结</span>
+				</button>
 			</div>
 
 			<div v-show="activeMenu === 'share'" class="toolbar-drawer">
 				<div class="drawer-group">
-					<span class="drawer-label">导出</span>
+					<span class="drawer-label">导出与联动</span>
+					<button type="button" class="btn btn-soft btn-sm" @click="copyShareLink">复制分享链接</button>
 					<button type="button" class="btn btn-soft btn-sm" @click="openCodeShare">生成分享码</button>
 					<button type="button" class="btn btn-soft btn-sm" @click="savejson">导出 JSON</button>
+					<button type="button" class="btn btn-soft btn-sm" :disabled="!hasRankedItems" @click="syncToTop20Grid">同步到 Top 20 格子</button>
 				</div>
 				<div class="drawer-divider" aria-hidden="true"></div>
 				<div class="drawer-group">
 					<span class="drawer-label">导入</span>
-					<button type="button" class="btn btn-soft btn-sm" @click="openCodeImport">导入分享码</button>
+					<button type="button" class="btn btn-soft btn-sm" @click="openCodeImport">导入分享码 / 链接</button>
 					<label class="btn btn-soft btn-sm file">
 						<input type="file" @change="handleFileUpload" accept=".json" />
 						<span>导入 JSON</span>
@@ -107,8 +260,12 @@
 					<button type="button" class="close-btn" @click="closeCodeShare" aria-label="关闭">×</button>
 				</div>
 				<div class="modal-body">
+					<p class="modal-hint">已使用 ID 精简编码，可将分享码或完整链接发给好友。</p>
 					<textarea class="share-code-textarea" readonly :value="shareCode" @focus="$event.target.select()"></textarea>
-					<button type="button" class="btn btn-primary modal-action" @click="copyShareCode">复制分享码</button>
+					<div class="share-modal-actions">
+						<button type="button" class="btn btn-soft" @click="copyShareLink">复制分享链接</button>
+						<button type="button" class="btn btn-primary" @click="copyShareCode">复制分享码</button>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -116,49 +273,42 @@
 		<div v-if="ifcodeimport" class="modal-backdrop" @click.self="closeCodeImport">
 			<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
 				<div class="modal-header">
-					<h2 id="import-modal-title">导入分享码</h2>
+					<h2 id="import-modal-title">导入分享码或分享链接</h2>
 					<button type="button" class="close-btn" @click="closeCodeImport" aria-label="关闭">×</button>
 				</div>
 				<div class="modal-body">
-					<textarea v-model="importCodeInput" class="import-code-textarea" placeholder="粘贴分享码"></textarea>
-					<button type="button" class="btn btn-primary modal-action" @click="decodeCodeToData">导入数据</button>
+					<textarea v-model="importCodeInput" class="import-code-textarea" placeholder="粘贴分享码（v2:... / 旧版分享码）或完整分享链接"></textarea>
+					<button type="button" class="btn btn-primary modal-action" @click="decodeCodeToData">导入到当前榜单</button>
 				</div>
 			</div>
 		</div>
 
-		<div v-if="exportedImageUrl" class="modal-backdrop" @click.self="closeExportPreview">
-			<div class="modal-content export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+		<div v-if="pendingShareImport" class="modal-backdrop" @click.self="pendingShareImport = null">
+			<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="shared-link-modal-title">
 				<div class="modal-header">
-					<h2 id="export-modal-title">榜单图片已生成</h2>
-					<button type="button" class="close-btn" @click="closeExportPreview" aria-label="关闭">×</button>
+					<h2 id="shared-link-modal-title">收到一份分享榜单</h2>
+					<button type="button" class="close-btn" @click="pendingShareImport = null" aria-label="关闭">×</button>
 				</div>
-				<div class="export-theme-bar" role="group" aria-label="导出图片风格">
-					<button
-						v-for="theme in exportThemeList"
-						:key="theme.id"
-						type="button"
-						class="export-theme-pill"
-						:class="{ active: exportTheme === theme.id }"
-						:aria-pressed="exportTheme === theme.id"
-						:disabled="exportingImage"
-						@click="switchExportTheme(theme.id)"
-					>
-						<span
-							class="export-theme-swatch"
-							:style="{ backgroundColor: theme.bg, borderColor: theme.rowBorder }"
-						></span>
-						<span>{{ theme.label }}</span>
-					</button>
-				</div>
-				<div class="export-preview-frame" :class="{ 'is-dark-preview': exportTheme === 'dark' }">
-					<img :src="exportedImageUrl" alt="导出的动画分组榜单">
-				</div>
-				<div class="export-modal-actions">
-					<button type="button" class="btn btn-soft" @click="copyExportedImage">复制图片</button>
-					<button type="button" class="btn btn-primary" @click="downloadExportedImage">下载 PNG</button>
+				<div class="modal-body">
+					<p class="shared-summary">
+						《<strong>{{ pendingShareImport.meta?.boardTitle || '动画分组' }}</strong>》
+						（共 {{ sharedLinkItemCount }} 部动画）
+					</p>
+					<p class="modal-hint">请选择导入方式，避免直接覆盖你当前正在整理的榜单：</p>
+					<div class="share-modal-actions">
+						<button type="button" class="btn btn-soft" @click="applyPendingShare('replace')">覆盖当前榜单</button>
+						<button type="button" class="btn btn-primary" @click="applyPendingShare('new')">新建为独立榜单（推荐）</button>
+					</div>
 				</div>
 			</div>
 		</div>
+
+		<TierExportModal
+			v-if="ifExportModal"
+			:target-element="$refs.imageRankTable"
+			:show-writer="iwriter"
+			@close="ifExportModal = false"
+		/>
 
 		<RowSettingBox
 			v-if="ifsetting"
@@ -167,6 +317,18 @@
 			@reopensetting="handlereopensetting"
 		/>
 		<SearchAnimeBox v-if="ifsearch" @closesearchbox="handleclosesearchbox" />
+		<BangumiImportModal v-if="ifBangumiImport" @close="ifBangumiImport = false" />
+		<QuickRankModal
+			v-if="ifQuickRank"
+			@close="ifQuickRank = false"
+			@open-export="openExportFromQuickRank"
+		/>
+		<PosterActionModal
+			v-if="inspectedPoster"
+			:row-index="inspectedPoster.rowIndex"
+			:poster-index="inspectedPoster.posterIndex"
+			@close="inspectedPoster = null"
+		/>
 
 		<div ref="imageRankTable" class="imageranktable">
 			<div class="table-heading">
@@ -194,8 +356,20 @@
 					v-if="rankitem.index > 0"
 					:index="rankitem.index"
 					@opensettingbox="handleopensettingbox"
+					@inspect-poster="openPosterAction"
 				/>
 			</template>
+			<div v-if="showSummaryEditor || store.summaryNote" class="summary-note-editor">
+				<label class="summary-note-label">
+					<span>总结寄语</span>
+					<textarea
+						v-model="store.summaryNote"
+						rows="2"
+						maxlength="240"
+						placeholder="写一段年度或季度动画总结，导出长图时会附在榜单底部…"
+					></textarea>
+				</label>
+			</div>
 			<button type="button" class="add-tier-row" @click="addNewTier">
 				<span>+ 添加分级行</span>
 			</button>
@@ -211,6 +385,15 @@
 					<span v-if="editingPool" class="pool-sub" role="status">已选 {{ selectedPoolCount }} 张</span>
 				</div>
 				<div class="pool-actions">
+					<div v-if="!editingPool && poolPosters.length > 6" class="pool-filter-box">
+						<input
+							v-model="poolFilter"
+							type="search"
+							aria-label="筛选待排序动画"
+							placeholder="筛选待排片名…"
+						>
+						<button v-if="poolFilter" type="button" class="pool-filter-clear" aria-label="清空筛选" @click="poolFilter = ''">×</button>
+					</div>
 					<template v-if="editingPool">
 						<button type="button" class="btn btn-soft btn-sm" :disabled="!poolPosters.length" @click="toggleAllPoolPosters">
 							{{ allPoolPostersSelected ? '取消全选' : '全选' }}
@@ -228,6 +411,17 @@
 					<template v-else>
 						<button type="button" class="btn btn-primary btn-sm" @click="handleopensearchbox">
 							+ 搜索动画
+						</button>
+						<button
+							v-if="poolPosters.length"
+							type="button"
+							class="btn btn-soft btn-sm"
+							@click="openQuickRank"
+						>
+							快速分档
+						</button>
+						<button type="button" class="btn btn-soft btn-sm" @click="openBangumiImport">
+							Bangumi 导入
 						</button>
 						<label class="btn btn-soft btn-sm file">
 							<input type="file" accept="image/*" multiple @change="handleLocalImageUpload" />
@@ -248,7 +442,9 @@
 				ref="sortableImageList"
 				:editing="editingPool"
 				:selected-posters="selectedPoolPosters"
+				:filter-query="poolFilter"
 				@toggle-selection="togglePoolSelection"
+				@inspect-poster="openPosterAction"
 				@opensearchbox="handleopensearchbox"
 			/>
 		</section>
@@ -260,10 +456,23 @@ import SortableImageList from '@/components/SortableImageList.vue';
 import ImageRankTable from '@/components/ImageRankTable.vue';
 import RowSettingBox from './RowSettingBox.vue';
 import SearchAnimeBox from '@/components/SearchAnimeBox.vue';
-import { store } from '@/utils/store.js';
+import BangumiImportModal from '@/components/BangumiImportModal.vue';
+import PosterActionModal from '@/components/PosterActionModal.vue';
+import QuickRankModal from '@/components/QuickRankModal.vue';
+import TierExportModal from '@/components/TierExportModal.vue';
+import { syncTierToTop20 } from '@/utils/gridBridge.js';
+import { TIER_PRESETS, store } from '@/utils/store.js';
+import { canRedo, canUndo, initTierHistory, redo, undo } from '@/utils/tierHistory.js';
+import { decodeTierShareCode, encodeTierShareCode } from '@/utils/tierShare.js';
+import {
+	boardsList,
+	createBoard,
+	deleteBoard,
+	duplicateBoard,
+	importAsNewBoard,
+	switchBoard,
+} from '@/utils/tierStorage.js';
 import { showToast } from '@/utils/toast.js';
-import { toPng } from 'html-to-image';
-import LZString from 'lz-string';
 
 function readImageAsCompactDataUrl(file, maxWidth = 260) {
 	return new Promise((resolve, reject) => {
@@ -289,80 +498,67 @@ function readImageAsCompactDataUrl(file, maxWidth = 260) {
 	});
 }
 
-const EXPORT_THEMES = {
-	light: {
-		id: 'light',
-		label: '简约白',
-		bg: '#ffffff',
-		rowBg: '#f9fbfd',
-		rowAltBg: '#f4f7fa',
-		rowBorder: '#e2e8f0',
-		title: '#192638',
-		muted: '#5b6b7f',
-		watermark: '#94a3b8',
-	},
-	warm: {
-		id: 'warm',
-		label: '暖纸感',
-		bg: '#fbf7ef',
-		rowBg: '#f6f0e4',
-		rowAltBg: '#f1e9da',
-		rowBorder: '#e2d6c3',
-		title: '#2c2319',
-		muted: '#6e5e4b',
-		watermark: '#9a8b76',
-	},
-	dark: {
-		id: 'dark',
-		label: '暗夜画廊',
-		bg: '#121926',
-		rowBg: '#192336',
-		rowAltBg: '#1e2a40',
-		rowBorder: '#2a3952',
-		title: '#f8fafc',
-		muted: '#94a3b8',
-		watermark: '#64748b',
-	},
-};
-
 export default {
 	components: {
 		ImageRankTable,
 		SortableImageList,
 		SearchAnimeBox,
 		RowSettingBox,
+		BangumiImportModal,
+		PosterActionModal,
+		QuickRankModal,
+		TierExportModal,
 	},
 	data() {
 		return {
 			store,
+			tierPresets: TIER_PRESETS,
 			iwriter: Boolean(store.writerName),
+			showSummaryEditor: Boolean(store.summaryNote),
 			ifsetting: false,
 			ifsearch: false,
+			ifBangumiImport: false,
+			ifQuickRank: false,
+			ifExportModal: false,
+			inspectedPoster: null,
 			activeMenu: null,
 			ifcodeshare: false,
 			ifcodeimport: false,
 			settingindex: 1,
 			shareCode: '',
 			importCodeInput: '',
+			pendingShareImport: null,
+			newBoardTitle: '',
+			newBoardPreset: 'default',
+			poolFilter: '',
 			editingPool: false,
 			selectedPoolPosters: new Set(),
 			confirmingClear: false,
 			clearTimer: null,
-			exportingImage: false,
-			exportedImageUrl: '',
-			exportTheme: 'light',
-			exportThemeList: Object.values(EXPORT_THEMES),
 		};
 	},
 	created() {
-		this.imageDataCache = new Map();
+		initTierHistory();
 	},
 	computed: {
+		boardsList() {
+			return boardsList.value;
+		},
+		canUndo() {
+			return canUndo.value;
+		},
+		canRedo() {
+			return canRedo.value;
+		},
 		poolPosters() {
 			return this.store.ranklist[0].urls;
 		},
 		hasRankedItems() {
 			return this.store.ranklist.slice(1).some(row => row.urls.length > 0);
+		},
+		sharedLinkItemCount() {
+			if (!this.pendingShareImport?.ranklist) return 0;
+			return this.pendingShareImport.ranklist.reduce((sum, row) => sum + (row.urls?.length || 0), 0);
 		},
 		selectedPoolCount() {
 			return this.poolPosters.filter(poster => this.selectedPoolPosters.has(poster)).length;
@@ -371,25 +567,180 @@ export default {
 			return this.poolPosters.length > 0 && this.selectedPoolCount === this.poolPosters.length;
 		},
 	},
+	watch: {
+		'$route.query.share': {
+			immediate: true,
+			handler(rawShare) {
+				if (typeof rawShare !== 'string' || !rawShare.trim()) return;
+				try {
+					this.pendingShareImport = decodeTierShareCode(rawShare);
+				} catch {
+					showToast('分享链接无效或已损坏', 'error');
+				}
+				this.$router.replace({ name: 'tier', query: {} });
+			},
+		},
+		'store.writerName'(name) {
+			if (name) this.iwriter = true;
+		},
+		'store.summaryNote'(note) {
+			if (note) this.showSummaryEditor = true;
+		},
+	},
 	mounted() {
 		window.addEventListener('keydown', this.onKeydown);
+		window.addEventListener('click', this.onWindowClick);
+		window.addEventListener('paste', this.onWindowPaste);
 	},
 	beforeUnmount() {
 		window.removeEventListener('keydown', this.onKeydown);
+		window.removeEventListener('click', this.onWindowClick);
+		window.removeEventListener('paste', this.onWindowPaste);
 		clearTimeout(this.clearTimer);
 	},
 	methods: {
+		async onWindowPaste(event) {
+			if (
+				this.ifsearch ||
+				this.ifBangumiImport ||
+				this.ifExportModal ||
+				this.ifQuickRank ||
+				this.ifcodeimport ||
+				this.ifcodeshare ||
+				this.inspectedPoster
+			) {
+				return;
+			}
+			const active = document.activeElement;
+			if (
+				active &&
+				(active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+			) {
+				return;
+			}
+			const items = Array.from(event.clipboardData?.items || []);
+			const imageItems = items.filter(item => item.type.startsWith('image/'));
+			if (!imageItems.length) return;
+			event.preventDefault();
+			let added = 0;
+			for (const item of imageItems) {
+				const file = item.getAsFile();
+				if (!file) continue;
+				try {
+					const dataUrl = await readImageAsCompactDataUrl(file);
+					store.AddNewAnime(dataUrl, '剪贴板海报');
+					added++;
+				} catch {
+					// Skip unreadable clipboard image.
+				}
+			}
+			if (added) {
+				showToast(`已从剪贴板粘贴 ${added} 张海报到待排序区`, 'success');
+			}
+		},
+		onWindowClick(event) {
+			if ((this.activeMenu === 'boards' || this.activeMenu === 'presets') && !event.target.closest('.dropdown-wrap')) {
+				this.activeMenu = null;
+			}
+		},
 		onKeydown(event) {
+			if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+				const active = document.activeElement;
+				const isEditingText =
+					active &&
+					(active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+				if (!isEditingText) {
+					const key = event.key.toLowerCase();
+					if (key === 'z' && !event.shiftKey) {
+						event.preventDefault();
+						this.handleUndo();
+						return;
+					}
+					if (key === 'y' || (key === 'z' && event.shiftKey)) {
+						event.preventDefault();
+						this.handleRedo();
+						return;
+					}
+				}
+			}
 			if (event.key !== 'Escape') return;
-			if (this.exportedImageUrl) this.closeExportPreview();
+			if (this.pendingShareImport) this.pendingShareImport = null;
 			else if (this.ifcodeshare) this.closeCodeShare();
 			else if (this.ifcodeimport) this.closeCodeImport();
+			else if (this.activeMenu) this.activeMenu = null;
+		},
+		handleUndo() {
+			if (undo()) showToast('已撤销上一步', 'info');
+		},
+		handleRedo() {
+			if (redo()) showToast('已重做操作', 'info');
 		},
 		toggleMenu(name) {
 			this.activeMenu = this.activeMenu === name ? null : name;
 		},
 		toggleWriter() {
 			this.iwriter = !this.iwriter;
+		},
+		toggleSummaryEditor() {
+			this.showSummaryEditor = !this.showSummaryEditor;
+		},
+		openBangumiImport() {
+			this.activeMenu = null;
+			this.ifBangumiImport = true;
+		},
+		openQuickRank() {
+			this.activeMenu = null;
+			this.ifQuickRank = true;
+		},
+		openExportFromQuickRank() {
+			this.ifQuickRank = false;
+			this.openExportPreview();
+		},
+		openPosterAction(payload) {
+			if (!payload) return;
+			this.inspectedPoster = payload;
+		},
+		syncUiMetaFlags() {
+			this.iwriter = Boolean(store.writerName);
+			this.showSummaryEditor = Boolean(store.summaryNote);
+		},
+		handleSwitchBoard(id) {
+			if (switchBoard(id)) {
+				this.poolFilter = '';
+				this.closePoolEditor();
+				this.syncUiMetaFlags();
+				showToast(`已切换至「${store.boardTitle || '动画分组'}」`, 'info');
+			}
+			this.activeMenu = null;
+		},
+		handleCreateBoard() {
+			const title = this.newBoardTitle.trim() || '新动画榜单';
+			createBoard({ title, presetId: this.newBoardPreset });
+			this.newBoardTitle = '';
+			this.poolFilter = '';
+			this.closePoolEditor();
+			this.syncUiMetaFlags();
+			this.activeMenu = null;
+			showToast(`已创建榜单「${title}」`, 'success');
+		},
+		duplicateCurrentBoard() {
+			const created = duplicateBoard();
+			this.activeMenu = null;
+			if (created) {
+				this.syncUiMetaFlags();
+				showToast(`已复制为「${created.boardTitle}」`, 'success');
+			}
+		},
+		handleDeleteBoard(id) {
+			if (deleteBoard(id)) {
+				this.syncUiMetaFlags();
+				showToast('已删除榜单', 'info');
+			}
+		},
+		handleApplyPreset(preset) {
+			store.applyPreset(preset.id);
+			this.activeMenu = null;
+			showToast(`已套用「${preset.label}」档位模板`, 'success');
 		},
 		addNewTier() {
 			store.addBottomRow();
@@ -470,200 +821,9 @@ export default {
 		handleclosesearchbox() {
 			this.ifsearch = false;
 		},
-		switchExportTheme(themeId) {
-			if (!EXPORT_THEMES[themeId] || this.exportingImage || this.exportTheme === themeId) return;
-			this.exportTheme = themeId;
-			this.captureimg(themeId);
-		},
-		async captureimg(themeId = this.exportTheme) {
-			const element = this.$refs.imageRankTable;
-			if (!element || this.exportingImage) return;
-			const theme = EXPORT_THEMES[themeId] || EXPORT_THEMES.light;
-			const isInitialOpen = !this.exportedImageUrl;
-			this.exportingImage = true;
-
-			if (document.fonts && document.fonts.ready) {
-				await document.fonts.ready;
-			}
-
-			const clone = element.cloneNode(true);
-			const container = document.createElement('div');
-			Object.assign(container.style, {
-				position: 'fixed',
-				top: '-10000px',
-				left: '-10000px',
-				width: element.offsetWidth + 'px',
-				zIndex: '-1',
-				background: theme.bg,
-			});
-			container.appendChild(clone);
-			document.body.appendChild(container);
-
-			try {
-				Object.assign(clone.style, {
-					background: theme.bg,
-					border: 'none',
-					borderRadius: '0',
-					boxShadow: 'none',
-					padding: '28px 32px 20px',
-				});
-
-				const tableHeading = clone.querySelector('.table-heading');
-				if (tableHeading) {
-					tableHeading.style.marginBottom = '16px';
-				}
-
-				clone.querySelectorAll('.row-controls, .settings, .empty-row-hint, .tier-count, .add-tier-row').forEach(el => {
-					el.style.display = 'none';
-				});
-
-				clone.querySelectorAll('.image-rank-row').forEach((row, idx) => {
-					Object.assign(row.style, {
-						gridTemplateColumns: '132px 1fr',
-						background: idx % 2 === 0 ? theme.rowBg : theme.rowAltBg,
-						borderColor: theme.rowBorder,
-						boxShadow: 'none',
-						marginBottom: '8px',
-					});
-				});
-
-				clone.querySelectorAll('.image-list').forEach(list => {
-					if (!list.children.length) {
-						list.style.border = 'none';
-						list.style.background = 'transparent';
-					}
-				});
-
-				const titleInput = clone.querySelector('.board-title-input');
-				if (titleInput) {
-					const heading = document.createElement('h2');
-					heading.textContent = this.store.boardTitle?.trim() || '动画分组';
-					Object.assign(heading.style, {
-						margin: '0',
-						color: theme.title,
-						fontSize: '26px',
-						fontWeight: '800',
-						lineHeight: '1.28',
-						letterSpacing: '-0.01em',
-					});
-					titleInput.replaceWith(heading);
-				}
-
-				const writerEl = clone.querySelector('.writer');
-				const writerName = this.store.writerName?.trim() || '';
-				if (writerEl) {
-					if (!this.iwriter || !writerName) {
-						writerEl.style.display = 'none';
-					} else {
-						writerEl.style.display = 'flex';
-						writerEl.style.color = theme.muted;
-						const writerInput = writerEl.querySelector('input');
-						if (writerInput) {
-							const span = document.createElement('span');
-							span.textContent = writerName;
-							Object.assign(span.style, {
-								color: theme.title,
-								fontWeight: '700',
-								fontSize: '15px',
-							});
-							writerInput.replaceWith(span);
-						}
-					}
-				}
-
-				const footer = document.createElement('div');
-				Object.assign(footer.style, {
-					marginTop: '14px',
-					display: 'flex',
-					justifyContent: 'space-between',
-					alignItems: 'center',
-					fontSize: '11px',
-					fontWeight: '500',
-					color: theme.watermark,
-				});
-				const now = new Date();
-				const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-				const leftMark = document.createElement('span');
-				leftMark.textContent = '动画信息来自番组计划';
-				const rightMark = document.createElement('span');
-				rightMark.textContent = dateStr;
-				footer.append(leftMark, rightMark);
-				clone.appendChild(footer);
-
-				const images = clone.querySelectorAll('img');
-				const tasks = Array.from(images).map(async img => {
-					const src = img.src;
-					if (!src || src.startsWith('data:')) return;
-					const cached = this.imageDataCache.get(src);
-					if (cached) {
-						img.removeAttribute('srcset');
-						img.src = cached;
-						return;
-					}
-					try {
-						img.removeAttribute('srcset');
-						img.setAttribute('loading', 'eager');
-						const response = await fetch(src + (src.includes('?') ? '&' : '?') + 't=' + Date.now(), {
-							cache: 'no-cache',
-							mode: 'cors',
-						});
-						const blob = await response.blob();
-						const base64Url = await new Promise((resolve, reject) => {
-							const reader = new FileReader();
-							reader.onloadend = () => resolve(reader.result);
-							reader.onerror = reject;
-							reader.readAsDataURL(blob);
-						});
-						this.imageDataCache.set(src, base64Url);
-						img.src = base64Url;
-					} catch (err) {
-						console.warn('图片转为 Base64 失败，将尝试使用原链接:', src, err);
-					}
-				});
-
-				await Promise.all(tasks);
-
-				const dataUrl = await toPng(clone, {
-					backgroundColor: theme.bg,
-					pixelRatio: Math.min(2, window.devicePixelRatio || 2),
-					skipAutoScale: true,
-					cacheBust: true,
-				});
-
-				this.exportedImageUrl = dataUrl;
-				if (isInitialOpen) {
-					showToast('图片已生成，可预览、下载或复制', 'success');
-				}
-			} catch (e) {
-				console.error('导出图片失败:', e);
-				showToast('导出失败：请检查网络或图片跨域设置', 'error', 4000);
-			} finally {
-				document.body.removeChild(container);
-				this.exportingImage = false;
-			}
-		},
-		downloadExportedImage() {
-			if (!this.exportedImageUrl) return;
-			const safeTitle = (this.store.boardTitle || '年度动画分级').replace(/[\\/:*?"<>|]/g, '_');
-			const link = document.createElement('a');
-			link.href = this.exportedImageUrl;
-			link.download = `${safeTitle}_${Date.now()}.png`;
-			link.click();
-			showToast('已开始下载 PNG 图片', 'success');
-		},
-		async copyExportedImage() {
-			if (!this.exportedImageUrl) return;
-			try {
-				const response = await fetch(this.exportedImageUrl);
-				const blob = await response.blob();
-				await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-				showToast('图片已复制到剪贴板', 'success');
-			} catch {
-				showToast('当前浏览器不支持复制图片，请点击下载', 'warning');
-			}
-		},
-		closeExportPreview() {
-			this.exportedImageUrl = '';
+		openExportPreview() {
+			this.activeMenu = null;
+			this.ifExportModal = true;
 		},
 		savejson() {
 			const json = store.DumpJson();
@@ -686,10 +846,9 @@ export default {
 				reader.onload = e => {
 					try {
 						const json_file = JSON.parse(e.target.result);
-						store.LoadRankList(json_file.rank);
-						store.LoadSortableList(json_file.sortable);
-						store.LoadMeta(json_file.meta);
-						if (json_file.meta?.writerName) this.iwriter = true;
+						const decoded = store.LoadBoardPayload(json_file);
+						if (decoded.meta?.writerName) this.iwriter = true;
+						if (decoded.meta?.summaryNote) this.showSummaryEditor = true;
 						this.activeMenu = null;
 						showToast('JSON 榜单导入成功', 'success');
 					} catch (error) {
@@ -703,18 +862,40 @@ export default {
 				showToast('请上传有效的 JSON 文件', 'warning');
 			}
 		},
+		buildShareCode() {
+			return encodeTierShareCode(store);
+		},
+		buildShareUrl() {
+			const code = this.buildShareCode();
+			const href = this.$router.resolve({ name: 'tier', query: { share: code } }).href;
+			return `${window.location.origin}${window.location.pathname}${href}`;
+		},
+		copyShareLink() {
+			try {
+				const url = this.buildShareUrl();
+				if (url.length > 6000) {
+					showToast('榜单含较多本地图片，链接较长，建议使用分享码或导出 JSON', 'warning', 4000);
+				}
+				navigator.clipboard
+					.writeText(url)
+					.then(() => {
+						this.ifcodeshare = false;
+						this.activeMenu = null;
+						showToast('分享链接已复制到剪贴板', 'success');
+					})
+					.catch(() => {
+						this.shareCode = this.buildShareCode();
+						this.ifcodeshare = true;
+						showToast('自动复制失败，可手动复制分享码', 'warning');
+					});
+			} catch (error) {
+				console.error('生成分享链接失败:', error);
+				showToast('生成分享链接失败，请重试', 'error');
+			}
+		},
 		encodeDataToCode() {
 			try {
-				const data = {
-					rank: store.ranklist,
-					sortable: store.sortablelist,
-					meta: {
-						boardTitle: store.boardTitle,
-						writerName: store.writerName,
-					},
-				};
-				const jsonStr = JSON.stringify(data);
-				this.shareCode = LZString.compressToEncodedURIComponent(jsonStr);
+				this.shareCode = this.buildShareCode();
 				this.ifcodeshare = true;
 				this.activeMenu = null;
 			} catch (error) {
@@ -726,16 +907,16 @@ export default {
 			try {
 				const input = this.importCodeInput.trim();
 				if (!input) {
-					showToast('请粘贴有效的分享码', 'warning');
+					showToast('请粘贴有效的分享码或链接', 'warning');
 					return;
 				}
-				const jsonStr = LZString.decompressFromEncodedURIComponent(input);
-				if (!jsonStr) throw new Error('decompress failed');
-				const data = JSON.parse(jsonStr);
-				store.LoadRankList(data.rank);
-				store.LoadSortableList(data.sortable);
-				store.LoadMeta(data.meta);
-				if (data.meta?.writerName) this.iwriter = true;
+				const decoded = decodeTierShareCode(input);
+				store.LoadRankList(decoded.ranklist);
+				store.LoadSortableList(decoded.sortablelist);
+				store.summaryNote = '';
+				store.LoadMeta(decoded.meta);
+				if (decoded.meta?.writerName) this.iwriter = true;
+				if (decoded.meta?.summaryNote) this.showSummaryEditor = true;
 				this.importCodeInput = '';
 				this.ifcodeimport = false;
 				this.activeMenu = null;
@@ -744,6 +925,34 @@ export default {
 				console.error('解码失败:', error);
 				showToast('分享码无效或已损坏，请检查后重试', 'error');
 			}
+		},
+		applyPendingShare(mode) {
+			const payload = this.pendingShareImport;
+			if (!payload) return;
+			this.pendingShareImport = null;
+			if (mode === 'new') {
+				importAsNewBoard(payload);
+				this.iwriter = Boolean(store.writerName);
+				this.showSummaryEditor = Boolean(store.summaryNote);
+				showToast(`已新建榜单「${store.boardTitle || '导入的动画榜单'}」`, 'success');
+				return;
+			}
+			store.LoadRankList(payload.ranklist);
+			store.LoadSortableList(payload.sortablelist);
+			store.summaryNote = '';
+			store.LoadMeta(payload.meta);
+			if (payload.meta?.writerName) this.iwriter = true;
+			if (payload.meta?.summaryNote) this.showSummaryEditor = true;
+			showToast('已导入分享榜单到当前工作区', 'success');
+		},
+		syncToTop20Grid() {
+			const count = syncTierToTop20(store.ranklist, store.boardTitle);
+			this.activeMenu = null;
+			if (!count) {
+				showToast('请先将动画拖入分级行中', 'warning');
+				return;
+			}
+			this.$router.push({ name: 'top20' });
 		},
 		copyShareCode() {
 			navigator.clipboard
@@ -777,6 +986,356 @@ export default {
 </script>
 
 <style scoped>
+.board-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	margin-bottom: 10px;
+}
+
+.board-bar-left,
+.board-bar-right {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.dropdown-wrap {
+	position: relative;
+}
+
+.board-switcher-btn,
+.preset-trigger-btn,
+.icon-tool-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: 1px solid rgba(31, 41, 55, 0.1);
+	border-radius: 10px;
+	background: #ffffff;
+	color: #192638;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: 0 1px 4px rgba(25, 38, 56, 0.04);
+	transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.board-switcher-btn:hover,
+.preset-trigger-btn:hover,
+.icon-tool-btn:hover:not(:disabled),
+.board-switcher-btn.active,
+.preset-trigger-btn.active {
+	border-color: rgba(35, 111, 134, 0.36);
+	background: #eef7f8;
+	color: var(--ranking-accent-hover);
+}
+
+.icon-tool-btn:disabled {
+	opacity: 0.42;
+	cursor: not-allowed;
+}
+
+.board-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--ranking-accent);
+	flex: none;
+}
+
+.board-name-ellipsis {
+	max-width: 170px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.board-count-pill {
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: #eef4f7;
+	color: #425268;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.chevron {
+	font-size: 11px;
+	opacity: 0.65;
+}
+
+.dropdown-panel {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 60;
+	width: min(320px, calc(100vw - 40px));
+	padding: 12px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 13px;
+	background: #ffffff;
+	box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+}
+
+.presets-panel {
+	width: min(260px, calc(100vw - 40px));
+}
+
+.panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+	font-size: 13px;
+	color: #344054;
+}
+
+.mini-text-btn {
+	border: 0;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background: #eef7f8;
+	color: var(--ranking-accent-hover);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.mini-text-btn:hover {
+	background: #dff0f2;
+}
+
+.board-list {
+	display: grid;
+	gap: 5px;
+	max-height: 220px;
+	overflow: auto;
+	margin-bottom: 10px;
+}
+
+.board-item {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border: 1px solid rgba(31, 41, 55, 0.08);
+	border-radius: 9px;
+	background: #f8fafc;
+	overflow: hidden;
+}
+
+.board-item.active {
+	border-color: var(--ranking-accent);
+	background: #eaf5f7;
+}
+
+.board-item-main {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: 1px;
+	padding: 7px 10px;
+	border: 0;
+	background: transparent;
+	text-align: left;
+	cursor: pointer;
+	color: #192638;
+}
+
+.board-item-title {
+	font-size: 13px;
+	font-weight: 700;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.board-item-meta {
+	color: #64748b;
+	font-size: 11px;
+}
+
+.board-item-del {
+	width: 28px;
+	height: 28px;
+	margin-right: 4px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: #64748b;
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.board-item-del:hover {
+	background: #fee2e2;
+	color: #b91c1c;
+}
+
+.new-board-form {
+	display: grid;
+	gap: 7px;
+	padding-top: 9px;
+	border-top: 1px dashed rgba(31, 41, 55, 0.12);
+}
+
+.new-board-form input,
+.new-board-row select {
+	box-sizing: border-box;
+	padding: 7px 9px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 8px;
+	background: #f8fafc;
+	color: #192638;
+	font: inherit;
+	font-size: 12px;
+}
+
+.new-board-row {
+	display: flex;
+	gap: 6px;
+}
+
+.new-board-row select {
+	flex: 1;
+	min-width: 0;
+}
+
+.preset-option {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 10px;
+	margin-top: 4px;
+	border: 1px solid rgba(31, 41, 55, 0.08);
+	border-radius: 9px;
+	background: #f8fafc;
+	color: #192638;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.preset-option:hover {
+	border-color: var(--ranking-accent);
+	background: #eef7f8;
+}
+
+.preset-swatches {
+	display: flex;
+	gap: 3px;
+}
+
+.preset-swatch {
+	width: 11px;
+	height: 11px;
+	border-radius: 3px;
+}
+
+.history-group {
+	display: flex;
+	gap: 6px;
+}
+
+.summary-note-editor {
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 1px solid rgba(31, 41, 55, 0.08);
+	border-radius: 10px;
+	background: #f8fafc;
+}
+
+.summary-note-label {
+	display: grid;
+	gap: 6px;
+}
+
+.summary-note-label span {
+	color: #475569;
+	font-size: 12px;
+	font-weight: 800;
+}
+
+.summary-note-label textarea {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 8px 10px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 8px;
+	background: #ffffff;
+	color: #192638;
+	font: inherit;
+	font-size: 13px;
+	resize: vertical;
+	outline: none;
+}
+
+.summary-note-label textarea:focus {
+	border-color: var(--ranking-accent);
+}
+
+.pool-filter-box {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.pool-filter-box input {
+	width: 150px;
+	height: 34px;
+	padding: 0 24px 0 10px;
+	border: 1px solid var(--ranking-line);
+	border-radius: 8px;
+	background: #f8fafc;
+	color: #192638;
+	font: inherit;
+	font-size: 12px;
+	outline: none;
+}
+
+.pool-filter-box input:focus {
+	border-color: var(--ranking-accent);
+	background: #ffffff;
+}
+
+.pool-filter-clear {
+	position: absolute;
+	right: 4px;
+	width: 20px;
+	height: 20px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: #64748b;
+	font-size: 15px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.share-modal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.shared-summary {
+	margin: 0 0 6px;
+	font-size: 15px;
+	color: #192638;
+}
+
 .toolbar {
 	display: flex;
 	flex-wrap: wrap;
@@ -1106,92 +1665,6 @@ export default {
 	border-radius: 16px;
 	background: white;
 	box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
-}
-
-.export-modal {
-	width: min(760px, 100%);
-}
-
-.export-theme-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin-bottom: 12px;
-}
-
-.export-theme-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 34px;
-	padding: 0 12px;
-	border: 1px solid var(--ranking-line);
-	border-radius: 999px;
-	background: #ffffff;
-	color: #425268;
-	font-size: 13px;
-	font-weight: 700;
-	cursor: pointer;
-	transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.export-theme-pill:hover:not(:disabled) {
-	background: #f2f7f9;
-	border-color: rgba(35, 111, 134, 0.35);
-}
-
-.export-theme-pill.active {
-	border-color: var(--ranking-accent);
-	background: #e3f3f6;
-	color: var(--ranking-accent-hover);
-}
-
-.export-theme-pill:disabled {
-	opacity: 0.6;
-	cursor: wait;
-}
-
-.export-theme-swatch {
-	width: 13px;
-	height: 13px;
-	border-radius: 50%;
-	border: 1.5px solid #cbd5e1;
-	flex: none;
-}
-
-.export-preview-frame {
-	padding: 10px;
-	border: 1px solid var(--ranking-line);
-	border-radius: 12px;
-	background: #f8fafc;
-	max-height: 58dvh;
-	overflow: auto;
-	transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.export-preview-frame.is-dark-preview {
-	background: #0b111c;
-	border-color: #1e293b;
-}
-
-.export-preview-frame img {
-	display: block;
-	width: 100%;
-	height: auto;
-	border-radius: 8px;
-}
-
-.export-tip {
-	margin-top: 10px;
-	text-align: center;
-}
-
-.export-modal-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 10px;
-	margin-top: 14px;
 }
 
 .modal-header {

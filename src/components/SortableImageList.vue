@@ -6,7 +6,9 @@
       :index="0"
       :selectable="editing"
       :selected-posters="selectedPosters"
+      :filter-query="filterQuery"
       @toggle-selection="$emit('toggle-selection', $event)"
+      @inspect-poster="$emit('inspect-poster', $event)"
       @change-event="emit_change_event"
     />
     <button v-if="!editing" type="button" class="add-image" @click="addImage" aria-label="添加动画">
@@ -26,8 +28,9 @@ export default {
   props: {
     editing: Boolean,
     selectedPosters: Set,
+    filterQuery: { type: String, default: '' },
   },
-  emits: ['change-event', 'opensearchbox', 'toggle-selection'],
+  emits: ['change-event', 'opensearchbox', 'toggle-selection', 'inspect-poster'],
   methods: {
     emit_change_event(data) {
       this.$emit('change-event', data);

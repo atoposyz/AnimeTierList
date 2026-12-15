@@ -3,7 +3,9 @@ import {
     animeCoverUrl as getCoverURLById,
     animeDisplayCoverUrl,
     animePreviewUrl,
+    fetchAnimeSubject,
     fetchAnimeTitle,
+    parseBangumiSubjectId,
     prefetchBrowseData,
     searchBangumiAnime,
 } from './animeApi.js';
@@ -334,7 +336,7 @@ export default class AnimeGrid {
             <button type="button" class="grid-modal-close" action="closeSearchBox" aria-label="关闭">×</button>
         </div>
         <form role="search">
-            <input type="search" aria-label="动画名称" placeholder="输入动画名称搜索…" enterkeyhint="search" autocomplete="off">
+            <input type="search" aria-label="动画名称或 Bangumi 链接" placeholder="输入片名，或粘贴 Bangumi 链接 / ID…" enterkeyhint="search" autocomplete="off">
             <button class="ui-btn current" type="submit">搜索</button>
         </form>
         <div class="grid-browse-filters" role="group" aria-label="浏览动画">
@@ -452,6 +454,10 @@ export default class AnimeGrid {
         const keyword = this.searchInputEl.value.trim();
         if (!keyword) return this.showSuggestions();
         this.submittedKeyword = keyword;
+        const subjectId = parseBangumiSubjectId(keyword);
+        if (subjectId) {
+            return this.loadSearchResults(() => fetchAnimeSubject(subjectId));
+        }
         return this.loadSearchResults(() => searchBangumiAnime(keyword));
     }
 
