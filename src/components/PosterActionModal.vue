@@ -20,6 +20,10 @@
                 placeholder="输入动画名称"
                 @input="saveFields"
               >
+              <span
+                v-if="shortPreview && shortPreview !== draftTitle.trim()"
+                class="short-title-preview"
+              >海报显示为：{{ shortPreview }}</span>
             </label>
             <div v-if="bgmUrl" class="bgm-link-row">
               <a :href="bgmUrl" target="_blank" rel="noopener noreferrer">在番组计划查看条目 #{{ subjectId }} ↗</a>
@@ -82,6 +86,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { animeCoverSubjectId, fetchAnimeTitle, upgradeAnimeCover } from '@/utils/animeApi.js'
+import { formatPosterTitle } from '@/utils/posterTitle.js'
 import { getContrastTextColor, store } from '@/utils/store.js'
 import { showToast } from '@/utils/toast.js'
 
@@ -100,6 +105,7 @@ const bgmUrl = computed(() => (subjectId.value ? `https://bgm.tv/subject/${subje
 const draftTitle = ref('')
 const draftNote = ref('')
 const fallbackCover = ref(false)
+const shortPreview = computed(() => formatPosterTitle(draftTitle.value))
 
 const displaySrc = computed(() => {
   if (!poster.value) return ''
@@ -304,6 +310,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   border-color: rgba(35, 111, 134, 0.5);
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(35, 111, 134, 0.1);
+}
+
+.short-title-preview {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .bgm-link-row a {

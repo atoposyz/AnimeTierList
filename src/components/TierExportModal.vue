@@ -247,6 +247,7 @@ import {
   setCachedPosterDataUrl,
 } from '@/utils/exportCache.js'
 import { store } from '@/utils/store.js'
+import { formatPosterTitle, getPosterLabelSize } from '@/utils/posterTitle.js'
 import { computeTierSummary } from '@/utils/tierAnalytics.js'
 import { formatTierAsMarkdown, formatTierAsText } from '@/utils/tierTextExport.js'
 import { showToast } from '@/utils/toast.js'
@@ -856,12 +857,13 @@ async function renderReportImage(
           gap: '4px',
         })
         const nameEl = document.createElement('div')
-        nameEl.textContent = item.title
+        nameEl.textContent = formatPosterTitle(item.title)
         Object.assign(nameEl.style, {
           fontSize: '12px',
           fontWeight: '800',
           color: theme.title,
           lineHeight: '1.3',
+          textWrap: 'balance',
           overflow: 'hidden',
           display: '-webkit-box',
           webkitLineClamp: '2',
@@ -1255,29 +1257,52 @@ async function renderImage(
       }
       const existingLabel = card.querySelector('.poster-label')
       if (exportShowTitles.value) {
-        const title = card.dataset.title || ''
-        if (title && !existingLabel) {
-          const span = document.createElement('span')
-          span.textContent = title
+        const rawTitle = card.dataset.title || existingLabel?.textContent || ''
+        const displayTitle = formatPosterTitle(rawTitle)
+        if (displayTitle) {
+          const isTight = store.compactMode || isMobileLayout
+          const sizeTier = getPosterLabelSize(displayTitle)
+          const labelStyleMap = {
+            lg: {
+              fontSize: isTight ? '10px' : '11px',
+              lineHeight: '1.25',
+              webkitLineClamp: '2',
+              padding: isTight ? '14px 4px 4px' : '18px 5px 5px',
+            },
+            md: {
+              fontSize: isTight ? '9.5px' : '10.5px',
+              lineHeight: '1.22',
+              webkitLineClamp: '2',
+              padding: isTight ? '14px 4px 4px' : '18px 5px 5px',
+            },
+            sm: {
+              fontSize: isTight ? '8.5px' : '9.5px',
+              lineHeight: '1.18',
+              webkitLineClamp: '3',
+              padding: isTight ? '16px 4px 4px' : '20px 5px 5px',
+            },
+          }
+          const span = existingLabel || document.createElement('span')
+          span.textContent = displayTitle
           Object.assign(span.style, {
             position: 'absolute',
             left: '0',
             right: '0',
             bottom: '0',
-            padding: store.compactMode || isMobileLayout ? '12px 4px 3px' : '16px 5px 4px',
-            background: 'linear-gradient(180deg, transparent 0%, rgba(12, 18, 28, 0.86) 65%)',
+            background:
+              'linear-gradient(180deg, rgba(10, 15, 25, 0) 0%, rgba(10, 15, 25, 0.72) 40%, rgba(10, 15, 25, 0.94) 100%)',
             color: '#ffffff',
-            fontSize: store.compactMode || isMobileLayout ? '10px' : '11px',
             fontWeight: '700',
-            lineHeight: '1.25',
             textAlign: 'center',
+            textWrap: 'balance',
+            wordBreak: 'break-word',
             overflow: 'hidden',
             display: '-webkit-box',
-            webkitLineClamp: '2',
             webkitBoxOrient: 'vertical',
             textShadow: '0 1px 2px rgba(0, 0, 0, 0.7)',
+            ...labelStyleMap[sizeTier],
           })
-          card.appendChild(span)
+          if (!existingLabel) card.appendChild(span)
         }
       } else if (existingLabel) {
         existingLabel.style.display = 'none'

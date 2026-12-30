@@ -44,7 +44,11 @@
                         :draggable="selectable ? 'false' : undefined"
                         @error="restoreCover($event, element.src)"
                     >
-                    <span v-if="store.showTitles && element.title" class="poster-label">{{ element.title }}</span>
+                    <span
+                        v-if="store.showTitles && element.title"
+                        class="poster-label"
+                        :class="'is-title-' + posterLabelInfo(element.title).size"
+                    >{{ posterLabelInfo(element.title).text }}</span>
                     <span v-if="!selectable && element.note" class="poster-note-badge" title="含短评" aria-hidden="true">评</span>
                     <div v-if="!selectable" class="poster-quick-actions">
                         <button
@@ -82,6 +86,7 @@ import {
     updatePosterTooltipPosition,
     updatePosterTooltipText,
 } from '@/utils/posterTooltip.js';
+import { formatPosterTitle, getPosterLabelSize } from '@/utils/posterTitle.js';
 import { showToast } from '@/utils/toast.js';
 
 const posterKeys = new WeakMap();
@@ -131,6 +136,13 @@ export default {
     },
     methods: {
         upgradeAnimeCover,
+        posterLabelInfo(rawTitle) {
+            const text = formatPosterTitle(rawTitle);
+            return {
+                text,
+                size: getPosterLabelSize(text),
+            };
+        },
         isFilteredOut(poster) {
             const term = (this.filterQuery || '').trim().toLowerCase();
             if (!term) return false;
@@ -315,13 +327,20 @@ export default {
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 16px 5px 4px;
-    background: linear-gradient(180deg, transparent 0%, rgba(12, 18, 28, 0.86) 65%);
+    padding: 18px 5px 5px;
+    background: linear-gradient(
+        180deg,
+        rgba(10, 15, 25, 0) 0%,
+        rgba(10, 15, 25, 0.72) 40%,
+        rgba(10, 15, 25, 0.94) 100%
+    );
     color: #ffffff;
     font-size: 11px;
     font-weight: 700;
     line-height: 1.25;
     text-align: center;
+    text-wrap: balance;
+    word-break: break-word;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -330,9 +349,40 @@ export default {
     pointer-events: none;
 }
 
+.poster-label.is-title-lg {
+    font-size: 11px;
+    line-height: 1.25;
+    -webkit-line-clamp: 2;
+}
+
+.poster-label.is-title-md {
+    font-size: 10.5px;
+    line-height: 1.22;
+    -webkit-line-clamp: 2;
+}
+
+.poster-label.is-title-sm {
+    font-size: 9.5px;
+    line-height: 1.18;
+    -webkit-line-clamp: 3;
+    padding-top: 20px;
+}
+
 .image-item.is-compact .poster-label {
+    padding: 14px 4px 4px;
+}
+
+.image-item.is-compact .poster-label.is-title-lg {
     font-size: 10px;
-    padding: 12px 4px 3px;
+}
+
+.image-item.is-compact .poster-label.is-title-md {
+    font-size: 9.5px;
+}
+
+.image-item.is-compact .poster-label.is-title-sm {
+    font-size: 8.5px;
+    padding-top: 16px;
 }
 
 :deep(.poster-ghost) {
