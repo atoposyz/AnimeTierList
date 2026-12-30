@@ -247,17 +247,17 @@ export default {
     flex-wrap: wrap;
     align-items: flex-start;
     align-content: flex-start;
-    gap: 8px 6px;
+    gap: 5px 5px;
     width: 100%;
-    min-height: 96px;
-    padding: 2px 0;
+    min-height: 102px;
+    padding: 1px 0;
     border-radius: 8px;
     transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .image-list.is-compact {
-    gap: 6px 5px;
-    min-height: 82px;
+    gap: 4px 4px;
+    min-height: 86px;
 }
 
 .image-list:empty {
@@ -285,8 +285,8 @@ export default {
 
 .image-item {
     position: relative;
-    width: 92px;
-    height: 128px;
+    width: 110px;
+    height: 154px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -298,8 +298,8 @@ export default {
 }
 
 .image-item.is-compact {
-    width: 74px;
-    height: 104px;
+    width: 88px;
+    height: 122px;
     border-radius: 7px;
 }
 
@@ -313,23 +313,23 @@ export default {
 }
 
 .image-item.has-title {
-    width: 104px;
+    width: 118px;
     height: auto;
     background: #ffffff;
     border: 1px solid rgba(31, 41, 55, 0.1);
 }
 
 .image-item.has-title .poster-media {
-    height: 144px;
+    height: 164px;
 }
 
 .image-item.has-title.is-compact {
-    width: 86px;
+    width: 96px;
     height: auto;
 }
 
 .image-item.has-title.is-compact .poster-media {
-    height: 118px;
+    height: 134px;
 }
 
 .image-item:hover {
@@ -518,31 +518,31 @@ export default {
 
 @media (max-width: 680px) {
     .image-item {
-        width: 72px;
-        height: 100px;
+        width: 82px;
+        height: 114px;
     }
 
     .image-item.is-compact {
-        width: 60px;
-        height: 84px;
+        width: 68px;
+        height: 94px;
     }
 
     .image-item.has-title {
-        width: 84px;
+        width: 92px;
         height: auto;
     }
 
     .image-item.has-title .poster-media {
-        height: 116px;
+        height: 128px;
     }
 
     .image-item.has-title.is-compact {
-        width: 70px;
+        width: 76px;
         height: auto;
     }
 
     .image-item.has-title.is-compact .poster-media {
-        height: 96px;
+        height: 106px;
     }
 }
 </style>

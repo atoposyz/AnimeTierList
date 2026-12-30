@@ -1523,7 +1523,7 @@ export default {
 	background: #ffffff;
 	border: 1px solid rgba(31, 41, 55, 0.08);
 	border-radius: 14px;
-	padding: 16px 18px;
+	padding: 12px 12px;
 	box-shadow: 0 2px 10px rgba(25, 38, 56, 0.04);
 }
 
@@ -1533,7 +1533,7 @@ export default {
 	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
-	margin-bottom: 12px;
+	margin-bottom: 8px;
 }
 
 .board-title-wrap {
@@ -1629,7 +1629,7 @@ export default {
 	align-items: center;
 	justify-content: center;
 	width: 100%;
-	min-height: 40px;
+	min-height: 36px;
 	margin-top: 6px;
 	border: 1.5px dashed rgba(35, 111, 134, 0.25);
 	border-radius: 10px;
@@ -1647,7 +1647,7 @@ export default {
 }
 
 .pool-panel {
-	margin-top: 14px;
+	margin-top: 10px;
 }
 
 .pool-heading > :first-child {

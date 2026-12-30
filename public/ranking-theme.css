@@ -134,7 +134,7 @@
 
 .ranking-shell {
   box-sizing: border-box;
-  width: min(1120px, calc(100% - 32px));
+  width: min(1240px, calc(100% - 24px));
   margin-inline: auto;
 }
 
@@ -242,7 +242,7 @@
 }
 
 .ranking-surface {
-  padding: clamp(14px, 2.4vw, 24px);
+  padding: clamp(10px, 1.8vw, 18px);
   border: 1px solid rgb(255 255 255 / 92%);
   border-radius: var(--ranking-radius);
   background: var(--ranking-panel);

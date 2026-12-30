@@ -1192,7 +1192,7 @@ async function renderImage(
       border: 'none',
       borderRadius: '0',
       boxShadow: 'none',
-      padding: isMobileLayout ? '22px 18px 16px' : '28px 32px 20px',
+      padding: isMobileLayout ? '18px 14px 14px' : '22px 24px 16px',
     })
 
     const tableHeading = clone.querySelector('.table-heading')
@@ -1229,12 +1229,14 @@ async function renderImage(
         return
       }
       Object.assign(row.style, {
-        gridTemplateColumns: isMobileLayout ? '88px 1fr' : '132px 1fr',
+        gridTemplateColumns: isMobileLayout ? '76px 1fr' : '114px 1fr',
+        gap: '6px',
+        padding: '4px 5px',
         background: visibleRowIdx % 2 === 0 ? theme.rowBg : theme.rowAltBg,
         borderColor: theme.rowBorder,
         boxShadow: 'none',
-        marginBottom: '8px',
-        minHeight: isMobileLayout ? '88px' : '110px',
+        marginBottom: '4px',
+        minHeight: isMobileLayout ? '84px' : '108px',
       })
       if (isMobileLayout) {
         const badge = row.querySelector('.rank-badge')
@@ -1250,12 +1252,12 @@ async function renderImage(
 
     clone.querySelectorAll('.image-list').forEach(list => {
       list.style.alignItems = 'flex-start'
+      list.style.gap = isMobileLayout || store.compactMode ? '4px' : '5px'
       if (!list.children.length) {
         list.style.border = 'none'
         list.style.background = 'transparent'
       }
       if (isMobileLayout) {
-        list.style.gap = '6px 5px'
         list.style.minHeight = '76px'
       }
     })
@@ -1268,18 +1270,18 @@ async function renderImage(
       if (exportShowTitles.value) {
         const cardWidth = isMobileLayout
           ? store.compactMode
-            ? '72px'
-            : '84px'
+            ? '76px'
+            : '92px'
           : store.compactMode
-            ? '86px'
-            : '104px'
+            ? '96px'
+            : '118px'
         const mediaHeight = isMobileLayout
           ? store.compactMode
-            ? '100px'
-            : '116px'
+            ? '106px'
+            : '128px'
           : store.compactMode
-            ? '118px'
-            : '144px'
+            ? '134px'
+            : '164px'
 
         Object.assign(card.style, {
           display: 'flex',
@@ -1349,18 +1351,18 @@ async function renderImage(
       } else {
         const cardWidth = isMobileLayout
           ? store.compactMode
-            ? '64px'
-            : '74px'
+            ? '68px'
+            : '82px'
           : store.compactMode
-            ? '74px'
-            : '92px'
+            ? '88px'
+            : '110px'
         const cardHeight = isMobileLayout
           ? store.compactMode
-            ? '90px'
-            : '104px'
+            ? '94px'
+            : '114px'
           : store.compactMode
-            ? '104px'
-            : '128px'
+            ? '122px'
+            : '154px'
         Object.assign(card.style, {
           width: cardWidth,
           height: cardHeight,

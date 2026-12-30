@@ -45,9 +45,9 @@ export default {
 <style scoped>
 .sortable-image-list {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) 104px;
-  gap: 10px;
-  min-height: 128px;
+  grid-template-columns: minmax(260px, 1fr) 110px;
+  gap: 8px;
+  min-height: 154px;
 }
 
 .pool-list {
@@ -60,8 +60,8 @@ export default {
 }
 
 .add-image {
-  width: 104px;
-  min-height: 128px;
+  width: 110px;
+  min-height: 154px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -95,13 +95,13 @@ export default {
 
 @media (max-width: 680px) {
   .sortable-image-list {
-    grid-template-columns: minmax(220px, 1fr) 82px;
-    min-height: 100px;
+    grid-template-columns: minmax(200px, 1fr) 82px;
+    min-height: 114px;
   }
 
   .add-image {
     width: 82px;
-    min-height: 100px;
+    min-height: 114px;
   }
 }
 </style>

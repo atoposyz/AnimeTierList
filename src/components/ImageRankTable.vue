@@ -137,13 +137,13 @@ export default {
 <style scoped>
 .image-rank-row {
   display: grid;
-  grid-template-columns: 132px minmax(260px, 1fr) 36px;
-  gap: 8px;
-  min-height: 110px;
-  margin-bottom: 8px;
-  padding: 7px 8px;
+  grid-template-columns: 112px minmax(260px, 1fr) 32px;
+  gap: 6px;
+  min-height: 112px;
+  margin-bottom: 3px;
+  padding: 4px 5px;
   border: 1px solid rgba(31, 41, 55, 0.08);
-  border-radius: 12px;
+  border-radius: 9px;
   background: #fbfcfd;
   box-shadow: 0 2px 8px rgba(31, 41, 55, 0.04);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -163,8 +163,8 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 94px;
-  border-radius: 9px;
+  min-height: 102px;
+  border-radius: 7px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.36);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -218,7 +218,7 @@ export default {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 32px;
   min-height: 28px;
   padding: 0;
   border: 1px solid rgba(31, 41, 55, 0.08);
@@ -242,9 +242,10 @@ export default {
 
 @media (max-width: 680px) {
   .image-rank-row {
-    grid-template-columns: 78px minmax(0, 1fr) 32px;
-    gap: 6px;
-    padding: 5px 6px;
+    grid-template-columns: 70px minmax(0, 1fr) 28px;
+    gap: 4px;
+    padding: 3px 4px;
+    margin-bottom: 3px;
   }
 
   .rank-name {
@@ -253,7 +254,7 @@ export default {
   }
 
   .row-ctrl-btn {
-    width: 32px;
+    width: 28px;
   }
 }
 </style>

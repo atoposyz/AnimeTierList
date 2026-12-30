@@ -19,7 +19,7 @@ html[data-no-scroll="true"] {
 }
 
 .grid-workspace {
-    --main-width: 720px;
+    --main-width: 780px;
 }
 
 .grid-workspace .ranking-tabs {
@@ -28,7 +28,7 @@ html[data-no-scroll="true"] {
 
 @media (min-width: 1100px) {
     .grid-workspace {
-        --main-width: 960px;
+        --main-width: 1100px;
     }
 }
 
