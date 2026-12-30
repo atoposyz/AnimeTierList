@@ -247,7 +247,7 @@ import {
   setCachedPosterDataUrl,
 } from '@/utils/exportCache.js'
 import { store } from '@/utils/store.js'
-import { formatPosterTitle, getPosterLabelSize } from '@/utils/posterTitle.js'
+import { getPosterLabelSize } from '@/utils/posterTitle.js'
 import { computeTierSummary } from '@/utils/tierAnalytics.js'
 import { formatTierAsMarkdown, formatTierAsText } from '@/utils/tierTextExport.js'
 import { showToast } from '@/utils/toast.js'
@@ -260,6 +260,8 @@ const EXPORT_THEMES = {
     rowBg: '#f9fbfd',
     rowAltBg: '#f4f7fa',
     rowBorder: '#e2e8f0',
+    cardBg: '#ffffff',
+    cardBorder: '#e2e8f0',
     title: '#192638',
     muted: '#5b6b7f',
     watermark: '#94a3b8',
@@ -271,6 +273,8 @@ const EXPORT_THEMES = {
     rowBg: '#f6f0e4',
     rowAltBg: '#f1e9da',
     rowBorder: '#e2d6c3',
+    cardBg: '#fffdf8',
+    cardBorder: '#e2d6c3',
     title: '#2c2319',
     muted: '#6e5e4b',
     watermark: '#9a8b76',
@@ -285,6 +289,8 @@ const EXPORT_THEMES = {
     rowBg: '#16171b',
     rowAltBg: '#1c1d22',
     rowBorder: '#2c2e36',
+    cardBg: '#1f2026',
+    cardBorder: '#32343d',
     title: '#f5f5f4',
     muted: '#a1a1aa',
     watermark: '#71717a',
@@ -300,6 +306,8 @@ const EXPORT_THEMES = {
     rowBg: 'rgba(20, 18, 56, 0.72)',
     rowAltBg: 'rgba(30, 24, 74, 0.72)',
     rowBorder: 'rgba(167, 139, 250, 0.42)',
+    cardBg: 'rgba(26, 22, 68, 0.92)',
+    cardBorder: 'rgba(167, 139, 250, 0.38)',
     title: '#fefce8',
     accent: '#fde68a',
     muted: '#c4b5fd',
@@ -857,17 +865,18 @@ async function renderReportImage(
           gap: '4px',
         })
         const nameEl = document.createElement('div')
-        nameEl.textContent = formatPosterTitle(item.title)
+        const mvpSize = getPosterLabelSize(item.title)
+        nameEl.textContent = item.title
         Object.assign(nameEl.style, {
-          fontSize: '12px',
+          fontSize: mvpSize === 'xs' ? '10.5px' : mvpSize === 'sm' ? '11px' : '12px',
           fontWeight: '800',
           color: theme.title,
           lineHeight: '1.3',
           textWrap: 'balance',
-          overflow: 'hidden',
-          display: '-webkit-box',
-          webkitLineClamp: '2',
-          webkitBoxOrient: 'vertical',
+          wordBreak: 'break-word',
+          overflowWrap: 'anywhere',
+          overflow: 'visible',
+          display: 'block',
         })
         const tierTag = document.createElement('div')
         tierTag.textContent = item.tierName
@@ -1240,6 +1249,7 @@ async function renderImage(
     })
 
     clone.querySelectorAll('.image-list').forEach(list => {
+      list.style.alignItems = 'flex-start'
       if (!list.children.length) {
         list.style.border = 'none'
         list.style.background = 'transparent'
@@ -1251,61 +1261,118 @@ async function renderImage(
     })
 
     clone.querySelectorAll('.image-item').forEach(card => {
-      if (isMobileLayout) {
-        card.style.width = store.compactMode ? '64px' : '74px'
-        card.style.height = store.compactMode ? '90px' : '104px'
-      }
+      const media = card.querySelector('.poster-media')
       const existingLabel = card.querySelector('.poster-label')
+      const isTight = store.compactMode || isMobileLayout
+
       if (exportShowTitles.value) {
-        const rawTitle = card.dataset.title || existingLabel?.textContent || ''
-        const displayTitle = formatPosterTitle(rawTitle)
-        if (displayTitle) {
-          const isTight = store.compactMode || isMobileLayout
-          const sizeTier = getPosterLabelSize(displayTitle)
+        const cardWidth = isMobileLayout
+          ? store.compactMode
+            ? '72px'
+            : '84px'
+          : store.compactMode
+            ? '86px'
+            : '104px'
+        const mediaHeight = isMobileLayout
+          ? store.compactMode
+            ? '100px'
+            : '116px'
+          : store.compactMode
+            ? '118px'
+            : '144px'
+
+        Object.assign(card.style, {
+          display: 'flex',
+          flexDirection: 'column',
+          width: cardWidth,
+          height: 'auto',
+          background: theme.cardBg,
+          border: `1px solid ${theme.cardBorder}`,
+          borderRadius: isTight ? '7px' : '8px',
+          overflow: 'hidden',
+        })
+        if (media) {
+          Object.assign(media.style, {
+            width: '100%',
+            height: mediaHeight,
+            flex: 'none',
+            overflow: 'hidden',
+          })
+        }
+
+        const title = card.dataset.title || existingLabel?.textContent || ''
+        if (title) {
+          const sizeTier = getPosterLabelSize(title)
           const labelStyleMap = {
             lg: {
               fontSize: isTight ? '10px' : '11px',
-              lineHeight: '1.25',
-              webkitLineClamp: '2',
-              padding: isTight ? '14px 4px 4px' : '18px 5px 5px',
+              lineHeight: '1.28',
+              padding: isTight ? '4px 4px 5px' : '5px 5px 6px',
             },
             md: {
-              fontSize: isTight ? '9.5px' : '10.5px',
-              lineHeight: '1.22',
-              webkitLineClamp: '2',
-              padding: isTight ? '14px 4px 4px' : '18px 5px 5px',
+              fontSize: isTight ? '9.5px' : '10px',
+              lineHeight: '1.24',
+              padding: isTight ? '4px 4px 5px' : '5px 5px 6px',
             },
             sm: {
-              fontSize: isTight ? '8.5px' : '9.5px',
+              fontSize: isTight ? '9px' : '9.5px',
+              lineHeight: '1.2',
+              padding: isTight ? '4px 4px 5px' : '5px 4px 6px',
+            },
+            xs: {
+              fontSize: isTight ? '8.5px' : '9px',
               lineHeight: '1.18',
-              webkitLineClamp: '3',
-              padding: isTight ? '16px 4px 4px' : '20px 5px 5px',
+              padding: isTight ? '4px 3px 5px' : '4px 4px 5px',
             },
           }
           const span = existingLabel || document.createElement('span')
-          span.textContent = displayTitle
+          span.textContent = title
           Object.assign(span.style, {
-            position: 'absolute',
-            left: '0',
-            right: '0',
-            bottom: '0',
-            background:
-              'linear-gradient(180deg, rgba(10, 15, 25, 0) 0%, rgba(10, 15, 25, 0.72) 40%, rgba(10, 15, 25, 0.94) 100%)',
-            color: '#ffffff',
+            position: 'static',
+            display: 'block',
+            width: '100%',
+            background: 'transparent',
+            color: theme.title,
             fontWeight: '700',
             textAlign: 'center',
             textWrap: 'balance',
             wordBreak: 'break-word',
-            overflow: 'hidden',
-            display: '-webkit-box',
-            webkitBoxOrient: 'vertical',
-            textShadow: '0 1px 2px rgba(0, 0, 0, 0.7)',
+            overflowWrap: 'anywhere',
+            overflow: 'visible',
+            textShadow: 'none',
+            webkitLineClamp: 'unset',
+            webkitBoxOrient: 'initial',
             ...labelStyleMap[sizeTier],
           })
           if (!existingLabel) card.appendChild(span)
         }
-      } else if (existingLabel) {
-        existingLabel.style.display = 'none'
+      } else {
+        const cardWidth = isMobileLayout
+          ? store.compactMode
+            ? '64px'
+            : '74px'
+          : store.compactMode
+            ? '74px'
+            : '92px'
+        const cardHeight = isMobileLayout
+          ? store.compactMode
+            ? '90px'
+            : '104px'
+          : store.compactMode
+            ? '104px'
+            : '128px'
+        Object.assign(card.style, {
+          width: cardWidth,
+          height: cardHeight,
+          border: 'none',
+          background: '#e5e7eb',
+        })
+        if (media) {
+          media.style.height = '100%'
+        }
+        if (existingLabel) {
+          existingLabel.style.display = 'none'
+        }
       }
     })
 

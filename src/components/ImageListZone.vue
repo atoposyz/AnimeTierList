@@ -22,6 +22,7 @@
                     :class="{
                         'is-selectable': selectable,
                         'is-compact': store.compactMode,
+                        'has-title': store.showTitles,
                         'is-filtered-out': isFilteredOut(element),
                     }"
                     :type="selectable ? 'button' : undefined"
@@ -36,40 +37,42 @@
                     @focus="loadPosterTitle(element)"
                     @click="handlePosterClick(element, itemIndex)"
                 >
-                    <img
-                        :src="upgradeAnimeCover(element.src)"
-                        :alt="selectable ? '' : element.title || '动画海报'"
-                        crossorigin="anonymous"
-                        loading="lazy"
-                        :draggable="selectable ? 'false' : undefined"
-                        @error="restoreCover($event, element.src)"
-                    >
+                    <div class="poster-media">
+                        <img
+                            :src="upgradeAnimeCover(element.src)"
+                            :alt="selectable ? '' : element.title || '动画海报'"
+                            crossorigin="anonymous"
+                            loading="lazy"
+                            :draggable="selectable ? 'false' : undefined"
+                            @error="restoreCover($event, element.src)"
+                        >
+                        <span v-if="!selectable && element.note" class="poster-note-badge" title="含短评" aria-hidden="true">评</span>
+                        <div v-if="!selectable" class="poster-quick-actions">
+                            <button
+                                v-if="index > 0"
+                                type="button"
+                                class="poster-micro-btn"
+                                title="退回待排序区"
+                                aria-label="退回待排序区"
+                                @pointerdown.stop
+                                @click.stop="returnToPool(itemIndex)"
+                            >↩</button>
+                            <button
+                                type="button"
+                                class="poster-micro-btn danger"
+                                title="移除动画"
+                                aria-label="移除动画"
+                                @pointerdown.stop
+                                @click.stop="removeItem(itemIndex)"
+                            >×</button>
+                        </div>
+                        <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
+                    </div>
                     <span
                         v-if="store.showTitles && element.title"
                         class="poster-label"
-                        :class="'is-title-' + posterLabelInfo(element.title).size"
-                    >{{ posterLabelInfo(element.title).text }}</span>
-                    <span v-if="!selectable && element.note" class="poster-note-badge" title="含短评" aria-hidden="true">评</span>
-                    <div v-if="!selectable" class="poster-quick-actions">
-                        <button
-                            v-if="index > 0"
-                            type="button"
-                            class="poster-micro-btn"
-                            title="退回待排序区"
-                            aria-label="退回待排序区"
-                            @pointerdown.stop
-                            @click.stop="returnToPool(itemIndex)"
-                        >↩</button>
-                        <button
-                            type="button"
-                            class="poster-micro-btn danger"
-                            title="移除动画"
-                            aria-label="移除动画"
-                            @pointerdown.stop
-                            @click.stop="removeItem(itemIndex)"
-                        >×</button>
-                    </div>
-                    <span v-if="selectable" class="selection-marker" aria-hidden="true">✓</span>
+                        :class="'is-title-' + getPosterLabelSize(element.title)"
+                    >{{ element.title }}</span>
                 </component>
             </template>
         </draggable>
@@ -86,7 +89,7 @@ import {
     updatePosterTooltipPosition,
     updatePosterTooltipText,
 } from '@/utils/posterTooltip.js';
-import { formatPosterTitle, getPosterLabelSize } from '@/utils/posterTitle.js';
+import { getPosterLabelSize } from '@/utils/posterTitle.js';
 import { showToast } from '@/utils/toast.js';
 
 const posterKeys = new WeakMap();
@@ -136,13 +139,7 @@ export default {
     },
     methods: {
         upgradeAnimeCover,
-        posterLabelInfo(rawTitle) {
-            const text = formatPosterTitle(rawTitle);
-            return {
-                text,
-                size: getPosterLabelSize(text),
-            };
-        },
+        getPosterLabelSize,
         isFilteredOut(poster) {
             const term = (this.filterQuery || '').trim().toLowerCase();
             if (!term) return false;
@@ -248,6 +245,7 @@ export default {
 .image-list {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     align-content: flex-start;
     gap: 8px 6px;
     width: 100%;
@@ -290,8 +288,7 @@ export default {
     width: 92px;
     height: 128px;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
     overflow: hidden;
     border-radius: 8px;
     background: #e5e7eb;
@@ -304,6 +301,35 @@ export default {
     width: 74px;
     height: 104px;
     border-radius: 7px;
+}
+
+.poster-media {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    flex: none;
+    overflow: hidden;
+    background: #e5e7eb;
+}
+
+.image-item.has-title {
+    width: 104px;
+    height: auto;
+    background: #ffffff;
+    border: 1px solid rgba(31, 41, 55, 0.1);
+}
+
+.image-item.has-title .poster-media {
+    height: 144px;
+}
+
+.image-item.has-title.is-compact {
+    width: 86px;
+    height: auto;
+}
+
+.image-item.has-title.is-compact .poster-media {
+    height: 118px;
 }
 
 .image-item:hover {
@@ -323,53 +349,42 @@ export default {
 }
 
 .poster-label {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 18px 5px 5px;
-    background: linear-gradient(
-        180deg,
-        rgba(10, 15, 25, 0) 0%,
-        rgba(10, 15, 25, 0.72) 40%,
-        rgba(10, 15, 25, 0.94) 100%
-    );
-    color: #ffffff;
-    font-size: 11px;
+    display: block;
+    width: 100%;
+    padding: 5px 5px 6px;
+    background: #ffffff;
+    color: #192638;
     font-weight: 700;
-    line-height: 1.25;
     text-align: center;
-    text-wrap: balance;
     word-break: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     pointer-events: none;
 }
 
 .poster-label.is-title-lg {
     font-size: 11px;
-    line-height: 1.25;
-    -webkit-line-clamp: 2;
+    line-height: 1.28;
 }
 
 .poster-label.is-title-md {
-    font-size: 10.5px;
-    line-height: 1.22;
-    -webkit-line-clamp: 2;
+    font-size: 10px;
+    line-height: 1.24;
 }
 
 .poster-label.is-title-sm {
     font-size: 9.5px;
+    line-height: 1.2;
+}
+
+.poster-label.is-title-xs {
+    font-size: 9px;
     line-height: 1.18;
-    -webkit-line-clamp: 3;
-    padding-top: 20px;
+    padding: 4px 4px 5px;
 }
 
 .image-item.is-compact .poster-label {
-    padding: 14px 4px 4px;
+    padding: 4px 4px 5px;
 }
 
 .image-item.is-compact .poster-label.is-title-lg {
@@ -381,8 +396,11 @@ export default {
 }
 
 .image-item.is-compact .poster-label.is-title-sm {
+    font-size: 9px;
+}
+
+.image-item.is-compact .poster-label.is-title-xs {
     font-size: 8.5px;
-    padding-top: 16px;
 }
 
 :deep(.poster-ghost) {
@@ -507,6 +525,24 @@ export default {
     .image-item.is-compact {
         width: 60px;
         height: 84px;
+    }
+
+    .image-item.has-title {
+        width: 84px;
+        height: auto;
+    }
+
+    .image-item.has-title .poster-media {
+        height: 116px;
+    }
+
+    .image-item.has-title.is-compact {
+        width: 70px;
+        height: auto;
+    }
+
+    .image-item.has-title.is-compact .poster-media {
+        height: 96px;
     }
 }
 </style>
